@@ -1618,6 +1618,21 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
   // Before you watch: the quick pass over its new words and hard lines.
   const [preview, setPreview] = useState(false);
   const [nice, setNice] = useState(false);
+  // Deleting the episode: asked first, then gone (the owner's, from the bin in the top bar).
+  const [deleting, setDeleting] = useState<null | "ask" | "busy">(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  useBackLayer(deleting !== null, () => setDeleting(null));
+  const deleteIt = async () => {
+    setDeleting("busy");
+    setDeleteError(null);
+    try {
+      await send("episodes", { id, delete: true });
+      onEnd();
+    } catch (e) {
+      setDeleteError(message(e));
+      setDeleting("ask");
+    }
+  };
   const script = useRef<HTMLDivElement>(null);
   const keeps = useKeeps(id);
   // The video, when the episode has one: the line being said, and whether the script follows it.
@@ -1850,6 +1865,27 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
             <ClipsIcon />
           </button>
         )}
+        {ep && canWrite && (
+          <button
+            className="cf-close cf-watch-delete"
+            onClick={() => {
+              video.current?.pause();
+              setDeleting("ask");
+            }}
+            aria-label="Delete this episode"
+          >
+            <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true">
+              <path
+                d="M4 6h12M8 6V4.6c0-.3.3-.6.6-.6h2.8c.3 0 .6.3.6.6V6M6 6l.7 9.4c0 .9.7 1.6 1.6 1.6h3.4c.9 0 1.6-.7 1.6-1.6L14 6M8.6 9v5M11.4 9v5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        )}
         {ep && (
           <button className="cf-watch-ready" onClick={() => setTab("words")}>
             {share(ep.coverage.known)} <small>known</small>
@@ -2011,6 +2047,29 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
       )}
       {ep && line !== null && (
         <LineView ep={ep} i={line} keeps={keeps} canWrite={canWrite} onMove={toLine} onAdded={reload} onClose={() => setLine(null)} />
+      )}
+      {ep && deleting && (
+        <div className="cf-confirm-scrim" onClick={() => deleting === "ask" && setDeleting(null)}>
+          <div className="cf-confirm" role="alertdialog" aria-modal="true" aria-labelledby="cf-ep-delete-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="cf-ep-delete-title">
+              Delete <span className="cf-zh">{ep.show}</span> · {ep.episode}?
+            </h3>
+            <p>
+              Its {fmt(ep.lines.length)}{" "}lines go, with Muse&apos;s prep and line notes, the video, and your practice, chapters and progress on
+              it. This can&apos;t be undone.
+            </p>
+            <p className="cf-confirm-alt">Words it added to your deck stay, and lines you saved to your sentences stay too.</p>
+            {deleteError && <p className="cf-error">{deleteError}</p>}
+            <div className="cf-buttons">
+              <button className="cf-btn cf-btn-ghost" disabled={deleting === "busy"} onClick={() => setDeleting(null)}>
+                Keep it
+              </button>
+              <button className="cf-btn cf-btn-danger" disabled={deleting === "busy"} onClick={() => void deleteIt()}>
+                {deleting === "busy" ? "Deleting…" : "Delete episode"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {ep && preview && <Preview ep={ep} onEnd={endPreview} />}
       {ep && clips && <ClipFeed id={ep.id} start={ep.scenes[scene]?.start ?? 0} onEnd={() => setClips(false)} />}

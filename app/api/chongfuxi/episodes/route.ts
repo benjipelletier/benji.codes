@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextRequest, NextResponse } from "next/server";
 import { loadDict } from "../dictfile";
-import { EpisodeError, addEpisodeLine, answerEpisodeCard, chapterStep, gradeEpisodeAnswer, heardIn, learnEpisodeWord, lineWords, listEpisodes, openEpisode, previewLine, setEpisodeVideo } from "../episodes";
+import { EpisodeError, addEpisodeLine, deleteEpisode, answerEpisodeCard, chapterStep, gradeEpisodeAnswer, heardIn, learnEpisodeWord, lineWords, listEpisodes, openEpisode, previewLine, setEpisodeVideo } from "../episodes";
 import { ownerOnly, ownersLog } from "../guard";
 import { bad, body, dayFrom } from "../params";
 import { CLIP_MODES, clipFeed } from "../clipfeed";
@@ -61,12 +61,22 @@ export async function GET(req: NextRequest) {
  * a word learnt in Practice, to the deck (keep) or for the show only;
  * { id, video } or { id, offset }: its YouTube video, or how the subtitles'
  * clock sits against it; { id, chapter, done } or { id, chapter, answer }:
- * a chapter of the chapter-by-chapter round done, or retold. Owner only.
+ * a chapter of the chapter-by-chapter round done, or retold; { id, delete:
+ * true }: the episode and everything kept about it gone (deleteEpisode).
+ * Owner only.
  */
 export async function POST(req: NextRequest) {
   const gate = await ownerOnly();
   if ("refused" in gate) return gate.refused;
   const input = (await body<Record<string, unknown>>(req)) ?? {};
+  if (typeof input.id === "number" && input.delete === true) {
+    try {
+      return NextResponse.json(await deleteEpisode(gate.sql, gate.owner, { id: input.id }));
+    } catch (e) {
+      if (e instanceof EpisodeError) return bad(e.message, 404);
+      throw e;
+    }
+  }
   if (typeof input.id === "number" && (typeof input.video === "string" || typeof input.offset === "number")) {
     try {
       return NextResponse.json(await setEpisodeVideo(gate.sql, gate.owner, input));

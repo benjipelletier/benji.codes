@@ -15485,3 +15485,14 @@ button.cf-how-text {
 .cf-read-list .cf-fig {
   white-space: nowrap;
 }
+
+/* Deleting an episode: a quiet bin in its top bar, red only on hover or press; asked first. */
+.cfx .cf-watch-delete {
+  margin-left: 0;
+  color: var(--cf-ink-faint);
+}
+
+.cfx .cf-watch-delete:hover,
+.cfx .cf-watch-delete:active {
+  color: var(--cf-down);
+}

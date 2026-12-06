@@ -2486,7 +2486,13 @@ YouTube chapter feature".
   while it has something new, until the owner folds one; then what is
   open is kept on the device (`cfx-watch-open`). Figures wrap between
   themselves, never inside one. Today's Muse reviews
-  button shows for them too. An episode (`EpisodeView`) is one screen like
+  button shows for them too. **Deleting one** (the owner asked to do it in
+  the app, not only through the agent): a quiet bin in the episode's top
+  bar (owner only) asks first (`cf-confirm`: its lines, Muse's prep and
+  notes, the video, practice and progress go; words it added and lines
+  saved to the sentences stay; back or Keep it closes the question), then
+  POST `episodes` `{ id, delete: true }` (`deleteEpisode`, as the agent's
+  DELETE) and back to the list, loaded afresh. An episode (`EpisodeView`) is one screen like
   an app, not a page that scrolls (the owner's ask): a bar on top (close,
   the show and episode, "% known" opening Words), then two tabs (Script,
   Words; Practice was a third until the owner had it taken out, below):
