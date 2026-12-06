@@ -1430,6 +1430,56 @@ export interface Milestone {
   seen: boolean;
 }
 
+/** A topic's (or node's) fluency: understand and say, 0–1, weighted by how common each word is; how many words; understand per tier (Core … Specialist). */
+export interface TopicFigures {
+  understand: number;
+  say: number;
+  words: number;
+  /** Understand per tier, null for a tier with no words. */
+  tiers: Array<number | null>;
+}
+
+/** A topic on the Topics home (topics.ts). */
+export interface TopicListed {
+  id: number;
+  zh: string;
+  en: string;
+  at: number;
+  /** Subtopics under it, all levels. */
+  nodes: number;
+  figures: TopicFigures;
+}
+
+/** A word in a topic: its tier there (0 core … 3 specialist), how well the owner knows it, how common it is. */
+export interface TopicWord {
+  word: string;
+  pinyin: string | null;
+  gloss: string | null;
+  tier: 0 | 1 | 2 | 3;
+  standing: "missing" | "learning" | "understand" | "say";
+  perBillion: number | null;
+}
+
+/** A node of a topic's tree: its fluency is its whole subtree's; `words` are its own, by tier; `costly` the subtree's missing words, commonest first. */
+export interface TopicNode {
+  id: number;
+  parent: number | null;
+  zh: string;
+  en: string;
+  depth: number;
+  figures: TopicFigures;
+  words: TopicWord[];
+  costly: TopicWord[];
+}
+
+export interface TopicTree {
+  id: number;
+  zh: string;
+  en: string;
+  at: number;
+  nodes: TopicNode[];
+}
+
 /** What a clip feed is made of (clipfeed.ts): words due, answered lately, forgotten lately, just learnt, or a whole episode in order. */
 export type ClipMode = "due" | "recent" | "trouble" | "learnt" | "episode";
 

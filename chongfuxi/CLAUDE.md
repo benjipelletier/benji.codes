@@ -1195,6 +1195,82 @@ notes), `app/api/chongfuxi/mixups.ts`. No model, only what is kept:
   Compare › opening that Synonyms group. A pair with synonyms is drawn as
   a network; only bare pairs stay rows.
 
+## Topics: fluency by subject
+
+Asked for by the owner in December 2026: "track fluency for sub topics,
+ultra specific… all the really common words at the top level, and getting
+more and more ultra specific, with a nice way to view and explore the
+topic", and then "how do we know topics are exhaustive? It needs to be a
+real life accurate [measure] about my fluency on that topic". Mockup:
+https://claude.ai/artifact/DeuzxCG5gr2ZA357XALcmi. Agreed in three stages;
+**stage 1 is built**:
+
+1. Topics and their words, in Cards (below).
+2. Real texts on the subject (the owner's sentences, episodes, web pages
+   Muse finds): coverage, a topic "settled" once texts held back add under
+   1% new words, and "Costing you most" ranked by those texts.
+3. Checks: a passage to follow and a prompt to say something, for a tested
+   figure beside the predicted one, and milestones.
+
+- **Where**: Cards › Lists, a "Word lists | Topics" pair of pills like
+  Similar's (a fifth side would bring back the clutter the owner found);
+  `cards=topics`, `topic=` the topic, `node=` the subtopic open, so a reload
+  comes back. Back goes up a level, then out to the topics (`BackStep`s put
+  on once the topic is in, so after a reload they lie above Cards' own).
+  `components/TopicsPanel.tsx`.
+- **A topic** is a tree (医疗 Health › 症状 Symptoms › 呼吸道 Respiratory),
+  each node with its words in four tiers: Core, Everyday, Deep, Specialist
+  (`lib/topics.ts`). Built by the model at Look up's `MODEL` and `EFFORT`
+  (never lower; owner only, it costs money): "Track a topic" asks for the
+  root and its first level of subtopics; "+ Grow a level" on any node asks
+  for the level under it, the model told the path, the node's words and its
+  existing subtopics so it adds rather than repeats (`buildTopic`,
+  `growNode` in `app/api/chongfuxi/topics.ts`; up to `KIDS_MAX` (8)
+  subtopics a level, `NODE_WORDS_MAX` (60) words a node, `DEPTH_MAX` (4)).
+  The prompt asks for exhaustive coverage of what people actually say about
+  the subject, no names, no generic words.
+- **Checked against the dictionary**: a word stays only if it is Han and a
+  CC-CEDICT headword (`checkWords`); the rest are dropped.
+- **A word's tier** is between the model's and its frequency's, nearer the
+  commoner: `floor((model + byFrequency) / 2)` (`tierOf`). By frequency
+  (`tierByFrequency`): 2,000+ uses per billion Core, 200+ Everyday, 20+
+  Deep, else Specialist (`FREQ_BANDS`). Neither alone will do: the list
+  splits phrases (流鼻涕 reads as rare), and the model's "core" drifts.
+  Frequencies from wordfreq (`chongfuxi/data/frequency.txt`, 85k CC-CEDICT
+  headwords, `scripts/build-frequency.py`; `frequencyOf` in
+  `app/api/chongfuxi/frequency.ts`).
+- **Fluency, two figures**: Understand (the word's Read card at least
+  `SOLID_DAYS` (21) stable, as Stats calls a card mature) and Say (its
+  Recall card too). Each is the share of the node's words weighted by uses
+  per billion (`weightOf`, a floor of 5 for the unmeasured), so it reads as
+  how much of real talk on the subject would be followed. A node's figures
+  cover its whole subtree, each word once at its commonest tier; a tier
+  with no words is null ("–"), not 0%. Standing per word (`standingOf`):
+  not yet (not in the deck), learning, understand, can say.
+- **Screens**: the topics, each with an Understand and a Say ring and a bar
+  per tier; a topic or subtopic's page: the path back, its figures, a
+  sunburst of what is under it (two rings, subtopics then theirs, shaded by
+  Understand or Say: 98%+ green, 90–98 blue, 75–90 pale blue, under 75
+  amber; a tap opens a slice), **Costing you most** (the commonest missing
+  words in its subtree, up to `COSTLY_SHOWN` (8), each with + Deck:
+  `word` POST `{ word, action: "add" }`, the same addition as a word page's),
+  its own words by tier as chips coloured by standing (violet can say, blue
+  understand, outlined learning, dashed not yet; each opening its word
+  page), **Deeper** (its subtopics with both figures) with + Grow a level,
+  and Remove (the node and everything under it; cards stay).
+- **Storage** (made on first use): `chongfuxi_topic` (a node: parent, root,
+  titles, depth, order) and `chongfuxi_topic_word` (node, word, tier, the
+  model's tier, uses per billion). Route `topics`: GET the topics, or
+  `?id=` one as a tree with figures (`listTopics`, `topicTree`; readable
+  like the lists); POST, owner only, `{ topic }` builds, `{ grow: id }`
+  grows, `{ remove: id }` removes. A model error answers 502.
+- **Honest about what it is**: the page says the figures are predicted from
+  the word list, and that measuring on real texts and checks come next.
+- Tested against a local Postgres with a stand-in model (invalid words
+  dropped, tiers blended, standings from cards, growing, subtree figures,
+  removal leaving nothing behind) and in the browser with stubbed replies,
+  at 360px, light and dark. Not yet run with the real model.
+
 ## The owner's corpus
 
 From `flashbackup-2610131958.pqb` (35,974 cards), with `hsk1-4 sentences`

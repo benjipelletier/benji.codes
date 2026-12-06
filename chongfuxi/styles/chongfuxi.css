@@ -14823,3 +14823,467 @@ button.cf-how-text {
   color: var(--cf-ink-soft);
   text-align: center;
 }
+
+/* Cards › Lists › Topics (TopicsPanel.tsx): fluency by subject. Understand in Read's blue, say in Recall's violet. */
+.cf-tp {
+  padding-top: 8px;
+}
+
+.cf-tp-about {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cf-tp-new {
+  margin-top: 8px;
+}
+
+.cf-tp-new label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-new > span {
+  display: flex;
+  gap: 8px;
+}
+
+.cfx .cf-tp-new input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface);
+  color: var(--cf-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.cfx .cf-tp-new .cf-btn {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--cf-radius-sm);
+}
+
+.cf-tp-list {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cfx .cf-tp-list button {
+  display: block;
+  width: 100%;
+  padding: 14px 14px 12px 16px;
+  border: 1px solid var(--cf-rule);
+  border-radius: var(--cf-radius);
+  background: var(--cf-surface);
+  color: var(--cf-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cf-tp-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cf-tp-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.cf-tp-name b {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.cf-tp-name small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-ring {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-tp-ring small {
+  margin-top: -1px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-tiers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cf-tp-tiers > span {
+  min-width: 0;
+}
+
+.cf-tp-tiers i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--cf-rule);
+  overflow: hidden;
+}
+
+.cf-tp-tiers b {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.cf-tp-tiers small {
+  display: block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--cf-ink-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A topic or subtopic's page. */
+.cfx .cf-tp-back {
+  margin-top: 2px;
+}
+
+.cf-tp-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 0;
+}
+
+.cf-tp-trail .cf-zh {
+  font-weight: 700;
+}
+
+.cfx .cf-tp-h {
+  margin: 12px 0 0;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.cf-tp-h small {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-figs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.cf-tp-figs > span {
+  padding: 10px 12px;
+  border: 1px solid var(--cf-rule);
+  border-radius: 14px;
+  background: var(--cf-surface);
+}
+
+.cf-tp-figs b {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-tp-figs small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-toggle {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.cfx .cf-tp-toggle button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: none;
+  color: var(--cf-ink-soft);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.cfx .cf-tp-toggle button.is-on {
+  border-color: transparent;
+  background: var(--cf-accent-soft);
+  color: var(--cf-accent);
+}
+
+.cf-tp-sun {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.cf-tp-sun svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.cf-tp-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  font-size: 11.5px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-key i,
+.cf-tp-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.cf-tp-page section {
+  margin-top: 24px;
+}
+
+.cf-tp-sub {
+  margin: -4px 0 8px;
+  font-size: 13px;
+}
+
+.cf-tp-costly {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--cf-rule);
+  border-radius: 14px;
+  background: var(--cf-surface);
+  overflow: hidden;
+}
+
+.cf-tp-costly li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+}
+
+.cf-tp-costly li + li {
+  border-top: 1px solid var(--cf-rule);
+}
+
+.cfx .cf-tp-wordbtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-height: 48px;
+  padding: 8px 4px 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--cf-ink);
+  font: inherit;
+  text-align: left;
+}
+
+.cf-tp-wordbtn b {
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.cf-tp-wordbtn span {
+  font-size: 13px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-wordbtn small {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: var(--cf-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-tp-added {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cf-sentence);
+}
+
+.cf-tp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: -2px 0 6px;
+  font-size: 11.5px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-legend .is-say {
+  background: var(--cf-recall);
+}
+
+.cf-tp-legend .is-understand {
+  background: var(--cf-read);
+}
+
+.cf-tp-legend .is-learning {
+  border: 1.5px solid var(--cf-read);
+}
+
+.cf-tp-legend .is-missing {
+  border: 1.5px dashed var(--cf-ink-faint);
+}
+
+.cf-tp-tier {
+  margin-top: 12px;
+}
+
+.cf-tp-tier p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.cf-tp-tier p b {
+  font-size: 14px;
+}
+
+.cf-tp-tier p small {
+  flex: 1;
+  font-size: 12px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-tier p span {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-tp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cfx .cf-tp-chip {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid transparent;
+  border-radius: var(--cf-radius-sm);
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cfx .cf-tp-chip.is-say {
+  background: var(--cf-recall);
+  color: #fff;
+}
+
+.cfx .cf-tp-chip.is-understand {
+  background: var(--cf-read);
+  color: #fff;
+}
+
+.cfx .cf-tp-chip.is-learning {
+  border-color: var(--cf-read);
+  background: none;
+  color: var(--cf-read);
+}
+
+.cfx .cf-tp-chip.is-missing {
+  border-style: dashed;
+  border-color: var(--cf-rule-strong);
+  background: none;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tp-kids {
+  margin-top: 0;
+}
+
+.cf-tp-kids b small {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cf-tp-uv {
+  flex: none;
+  min-width: 38px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-muse-tools b.cf-tp-grow {
+  color: var(--cf-accent);
+}
+
+.cf-tp-remove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 28px 0 8px;
+  font-size: 13px;
+}
+
+.cfx .cf-tp-remove .cf-link.is-danger {
+  background: rgba(217, 58, 64, 0.1);
+  color: #d93a40;
+}
+
+.cf-tp .cf-tp-h .cf-zh,
+.cf-tp .cf-tp-trail .cf-zh,
+.cf-tp .cf-tp-kids .cf-zh {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.cf-tp .cf-tp-kids b .cf-zh {
+  font-size: 17px;
+}

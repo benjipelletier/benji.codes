@@ -118,6 +118,7 @@ const nextConfig: NextConfig = {
     "/api/chongfuxi/sync/[method]": ["./node_modules/sql.js/dist/sql-wasm.wasm", "./chongfuxi/data/cedict.txt", "./longku/data/chengyu.json"],
     // Splitting texts into words.
     "/api/chongfuxi/texts": ["./chongfuxi/data/cedict.txt"],
+    "/api/chongfuxi/topics": ["./chongfuxi/data/cedict.txt", "./chongfuxi/data/frequency.txt"],
     // Definitions for the words a list adds.
     "/api/chongfuxi/lists": ["./chongfuxi/data/cedict.txt", "./longku/data/chengyu.json"],
     // Its headwords, for picking the sentences a word card is shown in.

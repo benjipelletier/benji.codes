@@ -67,6 +67,9 @@ on the landing page. All seven current projects are enabled.
   `longku/scripts/build-cedict.py`.
 - **longku** frequencies come from [wordfreq](https://github.com/rspeer/wordfreq)
   (MIT), via `longku/scripts/build-frequency.py`.
+- **chongfuxi**'s Topics weight and tier words by [wordfreq](https://github.com/rspeer/wordfreq)
+  (MIT) frequencies, kept as `chongfuxi/data/frequency.txt` and rebuilt with
+  `chongfuxi/scripts/build-frequency.py`.
 - **chongfuxi** embeds [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict)
   (CC BY-SA 4.0) as `chongfuxi/data/cedict.txt`, rebuilt with
   `chongfuxi/scripts/build-dict.ts`, and copies its definitions onto the word
