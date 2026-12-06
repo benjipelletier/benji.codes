@@ -6,9 +6,8 @@
 // A topic is a tree of nodes (医疗 Health › 症状 Symptoms › 呼吸道), each
 // with its words in four tiers, common to specialist. Fluency is two figures,
 // understand and say, each the share of the node's words (its subtree's, each
-// once) weighted by how often each is used: a common word counts for much
-// more than a rare one, so the figure reads as "how much of real talk on
-// this you'd follow". Stage 2 measures it on real texts; until then it is
+// once) weighted by tier: a Core word counts for much more than a Specialist
+// one, so the figure reads as "how much of real talk on this you'd follow". Stage 2 measures it on real texts; until then it is
 // predicted from the word list.
 
 export const TIERS = ["Core", "Everyday", "Deep", "Specialist"] as const;
@@ -49,17 +48,24 @@ export function standingOf(w: { inDeck: boolean; read: number | null; recall: nu
   return (w.recall ?? 0) >= SOLID_DAYS ? "say" : "understand";
 }
 
-/** A word's weight in a fluency figure: its uses per billion, a floor for the unmeasured so they still count a little. */
-export const WEIGHT_FLOOR = 5;
-export const weightOf = (perBillion: number | null) => Math.max(WEIGHT_FLOOR, perBillion ?? 0);
+/**
+ * A word's weight in a fluency figure, by its tier: a Core word counts 8
+ * times a Specialist one, Everyday 4, Deep 2. It was the word's uses per
+ * billion in all Chinese, but a word common outside the topic swamped it:
+ * on 节奏与节拍 (rhythm and meter), knowing only 速度 ("speed", tempo here)
+ * read as 80%, since 速度 is used a hundred times as often as 节拍. The tier
+ * already blends how common the word is with how central it is to the topic.
+ */
+export const TIER_WEIGHTS = [8, 4, 2, 1] as const;
+export const weightOf = (tier: number) => TIER_WEIGHTS[Math.max(0, Math.min(3, tier))];
 
-/** Understand and say for a set of words (each once): weighted shares, 0–1. */
-export function fluency(words: Array<{ standing: Standing; perBillion: number | null }>): { understand: number; say: number; words: number } {
+/** Understand and say for a set of words (each once): weighted shares, 0–1. Within one tier, a plain share. */
+export function fluency(words: Array<{ standing: Standing; tier: number }>): { understand: number; say: number; words: number } {
   let all = 0;
   let u = 0;
   let s = 0;
   for (const w of words) {
-    const k = weightOf(w.perBillion);
+    const k = weightOf(w.tier);
     all += k;
     if (w.standing === "understand" || w.standing === "say") u += k;
     if (w.standing === "say") s += k;

@@ -10,7 +10,7 @@
 // it most, its words by tier coloured by how well each is known, the
 // subtopics under it and Grow a level.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TopicListed, TopicNode, TopicTree, TopicWord } from "@chongfuxi/lib/api";
 import { get, send } from "@chongfuxi/lib/client";
 import { displayPinyin } from "@chongfuxi/lib/hanzi";
@@ -57,6 +57,13 @@ function TierBars({ tiers }: { tiers: Array<number | null> }) {
   );
 }
 
+/**
+ * A name short enough for the map: the first of two joined with 与, 和, 及 or 、
+ * (节奏与节拍 → 节奏), the way the owner reads it; never cut with "…", which
+ * the owner found ugly. The full name is on the slice's title and the rows.
+ */
+const shortName = (zh: string) => /^(.{2,}?)[与和及、·/](.{2,})$/.exec(zh)?.[1] ?? zh;
+
 /** What is under a node as a sunburst: its subtopics, then theirs; each slice shaded by fluency, a tap opening it. */
 function Sunburst({ tree, node, by, onOpen }: { tree: TopicTree; node: TopicNode; by: "understand" | "say"; onOpen: (id: number) => void }) {
   const kidsOf = (id: number) => tree.nodes.filter((n) => n.parent === id);
@@ -77,16 +84,20 @@ function Sunburst({ tree, node, by, onOpen }: { tree: TopicTree; node: TopicNode
   };
   const per = (2 * Math.PI) / total;
   const slices: Array<{ id: number; d: string; fill: string; label: string }> = [];
-  const labels: Array<{ id: number; x: number; y: number; zh: string; dark: boolean }> = [];
+  const labels: Array<{ id: number; x: number; y: number; zh: string; size: number; dark: boolean }> = [];
   let a = 0;
   for (const k of kids) {
     const a0 = a;
     const a1 = a + per * leaves(k);
     const v = k.figures.words ? k.figures[by] : null;
     slices.push({ id: k.id, d: arc(50, 100, a0, a1), fill: shade(v), label: `${k.zh} ${k.en}, ${v === null ? "no words" : pct(v)}` });
-    if (a1 - a0 > 0.45) {
+    // Its short name, as large as fits across the slice (and the ring's depth); none at all rather than cut off.
+    const zh = shortName(k.zh);
+    const room = Math.min((a1 - a0) * 75 * 0.86, 44) / zh.length;
+    const size = Math.min(13, room);
+    if (size >= 9) {
       const [x, y] = pt(75, (a0 + a1) / 2);
-      labels.push({ id: k.id, x, y: y + 4, zh: k.zh.length > 4 ? `${k.zh.slice(0, 3)}…` : k.zh, dark: v !== null && v >= 0.9 });
+      labels.push({ id: k.id, x, y: y + size * 0.36, zh, size, dark: v !== null && v >= 0.9 });
     }
     const grand = kidsOf(k.id);
     for (const g of grand) {
@@ -105,14 +116,14 @@ function Sunburst({ tree, node, by, onOpen }: { tree: TopicTree; node: TopicNode
           </path>
         ))}
         <circle r="48" fill="var(--cf-surface)" stroke="var(--cf-rule)" />
-        <text y="-3" textAnchor="middle" fontSize="18" fontWeight="700" fill="currentColor" fontFamily="var(--cf-zh)">
-          {node.zh.length > 4 ? `${node.zh.slice(0, 3)}…` : node.zh}
+        <text y="-3" textAnchor="middle" fontSize={shortName(node.zh).length > 4 ? 13 : 18} fontWeight="700" fill="currentColor" fontFamily="var(--cf-zh)">
+          {shortName(node.zh)}
         </text>
         <text y="17" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--cf-ink-soft)">
           {pct(node.figures[by])}
         </text>
         {labels.map((l) => (
-          <text key={l.id} x={l.x} y={l.y} textAnchor="middle" fontSize="11.5" fontWeight="700" fill={l.dark ? "#ffffff" : "#1b1f2a"} style={{ pointerEvents: "none" }} fontFamily="var(--cf-zh)">
+          <text key={l.id} x={l.x} y={l.y} textAnchor="middle" fontSize={l.size.toFixed(1)} fontWeight="700" fill={l.dark ? "#ffffff" : "#1b1f2a"} style={{ pointerEvents: "none" }} fontFamily="var(--cf-zh)">
             {l.zh}
           </text>
         ))}
@@ -126,6 +137,112 @@ function Sunburst({ tree, node, by, onOpen }: { tree: TopicTree; node: TopicNode
     </figure>
   );
 }
+
+/**
+ * Everything under a node as a tree (the owner: "I wanna see the depth levels
+ * as a tree"): each subtopic nested under its parent, with its figure and a
+ * strip of its four tiers, Core to Specialist, shaded by fluency. A branch
+ * folds with its chevron; the name opens the subtopic.
+ */
+function TreeView({ tree, node, by, onOpen }: { tree: TopicTree; node: TopicNode; by: "understand" | "say"; onOpen: (id: number) => void }) {
+  const kidsOf = (id: number) => tree.nodes.filter((n) => n.parent === id);
+  const [shut, setShut] = useState<Set<number>>(new Set());
+  const branch = (id: number, level: number): ReactNode => {
+    const kids = kidsOf(id);
+    if (!kids.length) return null;
+    return (
+      <ul className={level ? "cf-tt-sub" : "cf-tt"} role={level ? "group" : "tree"}>
+        {kids.map((k) => {
+          const grand = kidsOf(k.id).length > 0;
+          const open = grand && !shut.has(k.id);
+          const v = k.figures.words ? k.figures[by] : null;
+          return (
+            <li key={k.id} role="treeitem" aria-expanded={grand ? open : undefined}>
+              <div className="cf-tt-row">
+                {grand ? (
+                  <button
+                    className="cf-tt-fold"
+                    aria-label={open ? `Fold ${k.zh}` : `Unfold ${k.zh}`}
+                    onClick={() =>
+                      setShut((s) => {
+                        const n = new Set(s);
+                        if (n.has(k.id)) n.delete(k.id);
+                        else n.add(k.id);
+                        return n;
+                      })
+                    }
+                  >
+                    {open ? "▾" : "▸"}
+                  </button>
+                ) : (
+                  <i className="cf-tt-leaf" aria-hidden="true" />
+                )}
+                <button className="cf-tt-name" onClick={() => onOpen(k.id)}>
+                  <span className="cf-tt-title">
+                    <b className="cf-zh">{k.zh}</b> <small>{k.en}</small>
+                  </span>
+                  <span className="cf-tt-tiers" aria-label={TIERS.map((t, i) => `${t} ${k.figures.tiers[i] === null ? "none" : pct(k.figures.tiers[i]!)}`).join(", ")}>
+                    {TIERS.map((t, i) => (
+                      <i key={t} style={{ background: shade(k.figures.tiers[i]) }} title={`${t} ${k.figures.tiers[i] === null ? "–" : pct(k.figures.tiers[i]!)}`} />
+                    ))}
+                  </span>
+                </button>
+                <span className="cf-tt-v" style={{ color: by === "say" ? "var(--cf-recall)" : "var(--cf-read)" }}>
+                  {v === null ? "–" : pct(v)}
+                </span>
+              </div>
+              {open && branch(k.id, level + 1)}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+  return (
+    <figure className="cf-tp-tree">
+      {branch(node.id, 0)}
+      <figcaption className="cf-tp-key">
+        <span>Strip: Core · Everyday · Deep · Specialist</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * Topics to build, for the owner's "have suggested topics for me to build":
+ * what they live, play and watch first (jazz, programming, dramas, flying),
+ * then everyday life. Those already built (by Chinese or English name) drop
+ * out; a tap builds it.
+ */
+const IDEAS: Array<{ zh: string; en: string }> = [
+  { zh: "爵士乐", en: "Jazz" },
+  { zh: "和声", en: "Harmony" },
+  { zh: "乐器", en: "Instruments" },
+  { zh: "编程", en: "Programming" },
+  { zh: "追剧", en: "Watching dramas" },
+  { zh: "坐飞机", en: "Flying" },
+  { zh: "做饭", en: "Cooking" },
+  { zh: "下馆子", en: "Eating out" },
+  { zh: "租房", en: "Renting a flat" },
+  { zh: "看病", en: "Seeing a doctor" },
+  { zh: "职场", en: "The workplace" },
+  { zh: "面试", en: "Job interviews" },
+  { zh: "情绪", en: "Feelings" },
+  { zh: "恋爱", en: "Dating and relationships" },
+  { zh: "购物", en: "Shopping" },
+  { zh: "理财", en: "Personal finance" },
+  { zh: "股市", en: "The stock market" },
+  { zh: "交通", en: "Getting around" },
+  { zh: "旅行", en: "Travel" },
+  { zh: "天气", en: "Weather" },
+  { zh: "健身", en: "Fitness" },
+  { zh: "家务", en: "Housework" },
+  { zh: "手机与网络", en: "Phones and the internet" },
+  { zh: "新闻时事", en: "The news" },
+  { zh: "节日", en: "Festivals" },
+  { zh: "宠物", en: "Pets" },
+];
+const IDEAS_SHOWN = 8;
 
 const STANDING_LABEL: Record<TopicWord["standing"], string> = { say: "can say", understand: "understand", learning: "learning", missing: "not yet" };
 
@@ -146,6 +263,19 @@ function NodePage({
   onRemoved: () => void;
 }) {
   const [by, setBy] = useState<"understand" | "say">("understand");
+  const [view, setView] = useState<"tree" | "map">(() => {
+    try {
+      return localStorage.getItem("cfx-topic-view") === "map" ? "map" : "tree";
+    } catch {
+      return "tree";
+    }
+  });
+  const pickView = (v: "tree" | "map") => {
+    setView(v);
+    try {
+      localStorage.setItem("cfx-topic-view", v);
+    } catch {}
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -201,15 +331,25 @@ function NodePage({
 
       {kids.length > 0 && (
         <>
-          <div className="cf-tp-toggle" role="group" aria-label="Shade the map by">
-            <button className={by === "understand" ? "is-on" : ""} aria-pressed={by === "understand"} onClick={() => setBy("understand")}>
-              Understand
-            </button>
-            <button className={by === "say" ? "is-on" : ""} aria-pressed={by === "say"} onClick={() => setBy("say")}>
-              Say
-            </button>
+          <div className="cf-tp-toggles">
+            <div className="cf-tp-toggle" role="group" aria-label="Show what is under it as">
+              <button className={view === "tree" ? "is-on" : ""} aria-pressed={view === "tree"} onClick={() => pickView("tree")}>
+                Tree
+              </button>
+              <button className={view === "map" ? "is-on" : ""} aria-pressed={view === "map"} onClick={() => pickView("map")}>
+                Map
+              </button>
+            </div>
+            <div className="cf-tp-toggle" role="group" aria-label="Shade it by">
+              <button className={by === "understand" ? "is-on" : ""} aria-pressed={by === "understand"} onClick={() => setBy("understand")}>
+                Understand
+              </button>
+              <button className={by === "say" ? "is-on" : ""} aria-pressed={by === "say"} onClick={() => setBy("say")}>
+                Say
+              </button>
+            </div>
           </div>
-          <Sunburst tree={tree} node={node} by={by} onOpen={onOpen} />
+          {view === "tree" ? <TreeView tree={tree} node={node} by={by} onOpen={onOpen} /> : <Sunburst tree={tree} node={node} by={by} onOpen={onOpen} />}
         </>
       )}
 
@@ -363,8 +503,13 @@ export function TopicsPanel({ shell }: { shell: Shell }) {
     return tree.nodes.find((n) => n.id === id) ?? tree.nodes.find((n) => n.id === tree.id) ?? null;
   }, [tree, path]);
 
-  const build = async () => {
-    const q = typed.trim();
+  const [allIdeas, setAllIdeas] = useState(false);
+  const ideas = useMemo(() => {
+    const had = new Set((topics ?? []).flatMap((t) => [t.zh, t.en.toLowerCase()]));
+    return IDEAS.filter((i) => !had.has(i.zh) && !had.has(i.en.toLowerCase()));
+  }, [topics]);
+  const build = async (asked?: string) => {
+    const q = (asked ?? typed).trim();
     if (!q) return;
     setBuilding(true);
     setError(null);
@@ -445,6 +590,23 @@ export function TopicsPanel({ shell }: { shell: Shell }) {
       <p className="cf-muted cf-tp-about">
         Each topic maps a subject&apos;s words from the commonest to the specialist, and measures how much of it you understand and can say. The common words count most.
       </p>
+      {shell.canWrite && topics && ideas.length > 0 && !building && (
+        <section className="cf-tp-ideas" aria-label="Ideas for topics">
+          <h3 className="cf-h3">Ideas</h3>
+          <div className="cf-tp-chips">
+            {(allIdeas ? ideas : ideas.slice(0, IDEAS_SHOWN)).map((i) => (
+              <button key={i.zh} className="cf-tp-idea" onClick={() => void build(`${i.zh} (${i.en})`)} title={`Build ${i.en}`}>
+                <b className="cf-zh">{i.zh}</b> <small>{i.en}</small>
+              </button>
+            ))}
+            {!allIdeas && ideas.length > IDEAS_SHOWN && (
+              <button className="cf-link" onClick={() => setAllIdeas(true)}>
+                {ideas.length - IDEAS_SHOWN} more
+              </button>
+            )}
+          </div>
+        </section>
+      )}
       {building && <Loading label="Mapping the subject… (up to a minute)" />}
       {error && <p className="cf-error">{error}</p>}
       {!topics && !error && <Loading label="Finding your topics…" />}

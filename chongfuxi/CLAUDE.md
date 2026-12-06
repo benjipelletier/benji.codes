@@ -1241,23 +1241,41 @@ https://claude.ai/artifact/DeuzxCG5gr2ZA357XALcmi. Agreed in three stages;
   `app/api/chongfuxi/frequency.ts`).
 - **Fluency, two figures**: Understand (the word's Read card at least
   `SOLID_DAYS` (21) stable, as Stats calls a card mature) and Say (its
-  Recall card too). Each is the share of the node's words weighted by uses
-  per billion (`weightOf`, a floor of 5 for the unmeasured), so it reads as
-  how much of real talk on the subject would be followed. A node's figures
+  Recall card too). Each is the share of the node's words weighted by tier
+  (`TIER_WEIGHTS`: Core 8, Everyday 4, Deep 2, Specialist 1; `weightOf`), so
+  it reads as how much of real talk on the subject would be followed; within
+  a tier it is a plain share. It was weighted by each word's uses per billion
+  in all Chinese, but a word common outside the topic swamped it: on 节奏与节拍
+  (rhythm and meter) the owner knew only 速度, and it read 80% (now 13%). A node's figures
   cover its whole subtree, each word once at its commonest tier; a tier
   with no words is null ("–"), not 0%. Standing per word (`standingOf`):
   not yet (not in the deck), learning, understand, can say.
 - **Screens**: the topics, each with an Understand and a Say ring and a bar
-  per tier; a topic or subtopic's page: the path back, its figures, a
-  sunburst of what is under it (two rings, subtopics then theirs, shaded by
-  Understand or Say: 98%+ green, 90–98 blue, 75–90 pale blue, under 75
-  amber; a tap opens a slice), **Costing you most** (the commonest missing
+  per tier; a topic or subtopic's page: the path back, its figures, what is
+  under it as a **Tree** or a **Map** (a pair of pills, the choice kept on
+  the device, `cfx-topic-view`; Tree first, the owner: "I wanna see the
+  depth levels as a tree"), shaded by Understand or Say: 98%+ green, 90–98
+  blue, 75–90 pale blue, under 75 amber. The tree (`TreeView`) nests every
+  subtopic under its parent with a guide line, each row its name, its
+  figure and a strip of its four tiers, Core to Specialist; a chevron folds
+  a branch, the name opens it. The map is a sunburst (two rings,
+  subtopics then theirs; a tap opens a slice). A slice is labelled with
+  the short name (`shortName`: the first of two joined with 与 和 及 、,
+  节奏与节拍 → 节奏), as large as fits the slice, and left bare rather than
+  cut with "…" (the owner found the cut names ugly); the prompt asks for
+  subtopic names of 2 to 4 characters, never two joined. **Costing you most** (the commonest missing
   words in its subtree, up to `COSTLY_SHOWN` (8), each with + Deck:
   `word` POST `{ word, action: "add" }`, the same addition as a word page's),
   its own words by tier as chips coloured by standing (violet can say, blue
   understand, outlined learning, dashed not yet; each opening its word
   page), **Deeper** (its subtopics with both figures) with + Grow a level,
   and Remove (the node and everything under it; cards stay).
+- **Ideas** (the owner: "have suggested topics for me to build"): under
+  the field on Topics' home, chips of topics to build (`IDEAS`), what the
+  owner plays, codes and watches first (爵士乐, 和声, 乐器, 编程, 追剧,
+  坐飞机), then everyday life; eight shown, "N more" for the rest, those
+  already built (by Chinese or English name) left out. A tap builds it at
+  once, asked as "爵士乐 (Jazz)".
 - **Storage** (made on first use): `chongfuxi_topic` (a node: parent, root,
   titles, depth, order) and `chongfuxi_topic_word` (node, word, tier, the
   model's tier, uses per billion). Route `topics`: GET the topics, or

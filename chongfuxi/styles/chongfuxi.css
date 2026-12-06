@@ -15287,3 +15287,155 @@ button.cf-how-text {
 .cf-tp .cf-tp-kids b .cf-zh {
   font-size: 17px;
 }
+
+/* A topic as a tree: subtopics nested under their parents, a guide line down each branch. */
+.cf-tp-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  margin-top: 18px;
+}
+
+.cf-tp-toggles .cf-tp-toggle {
+  margin-top: 0;
+}
+
+.cf-tp-tree {
+  margin: 12px 0 0;
+  padding: 6px 10px 8px 4px;
+  border: 1px solid var(--cf-rule);
+  border-radius: 14px;
+  background: var(--cf-surface);
+}
+
+.cf-tt,
+.cf-tt-sub {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cf-tt-sub {
+  margin-left: 17px;
+  padding-left: 6px;
+  border-left: 1.5px solid var(--cf-rule-strong);
+}
+
+.cf-tt-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+}
+
+.cfx .cf-tt-fold {
+  flex: none;
+  width: 32px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cf-ink-soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cf-tt-leaf {
+  flex: none;
+  width: 32px;
+  display: flex;
+  justify-content: center;
+}
+
+.cf-tt-leaf::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cf-ink-faint);
+}
+
+.cfx .cf-tt-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--cf-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cf-tt-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-tp .cf-tt-title .cf-zh {
+  font-size: 16.5px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.cf-tt-title small {
+  font-size: 12.5px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-tt-tiers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  width: min(140px, 100%);
+}
+
+.cf-tt-tiers i {
+  height: 5px;
+  border-radius: 3px;
+}
+
+.cf-tt-v {
+  flex: none;
+  min-width: 42px;
+  font-size: 14px;
+  font-weight: 750;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Topic ideas on Topics' home: a chip each, the Chinese with its English small. */
+.cf-tp-ideas {
+  margin-top: 18px;
+}
+
+.cf-tp-ideas .cf-tp-chips {
+  align-items: center;
+}
+
+.cfx .cf-tp-idea {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface);
+  color: var(--cf-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cf-tp .cf-tp-idea .cf-zh {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cf-tp-idea small {
+  font-size: 12px;
+  color: var(--cf-ink-soft);
+}

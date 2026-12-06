@@ -83,7 +83,8 @@ Tier each word by how much someone needs it to talk about the subject:
 1 everyday: what a normal conversation about it uses
 2 deep: talking about it precisely, the way an informed person does
 3 specialist: a professional's vocabulary
-Be exhaustive for each node: think through what people actually say, read and hear about it (conversations, news, forums, shows), not a textbook list. Spread the words over all four tiers.`;
+Be exhaustive for each node: think through what people actually say, read and hear about it (conversations, news, forums, shows), not a textbook list. Spread the words over all four tiers.
+Name every subtopic in Chinese with one short name of 2 to 4 characters (节奏, 和弦, 音阶), never two joined with 与, 和, 及 or 、: it is drawn on a small map. The English name can be longer.`;
 
 const BUILD_SYSTEM = `You map the vocabulary of a subject for a learner of Mandarin, as a tree they can grow deeper later.
 Give the subject's name in Chinese (zh, short) and English (en), its own core and everyday words (words), and ${KIDS_MAX - 3} to ${KIDS_MAX} subtopics (children) that together cover the whole subject without overlapping, each with its name in Chinese and English and 15 to 35 words.
