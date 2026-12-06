@@ -1526,3 +1526,69 @@ export async function episodeMilestones(sql: Sql, owner: string, dict: Dict, wor
   }
   return reached;
 }
+
+/** Tables keyed by (owner_email, episode_id): everything kept about an episode outside its own row. */
+const EPISODE_CHILDREN = [
+  "chongfuxi_episode_retell",
+  "chongfuxi_episode_card",
+  "chongfuxi_episode_progress",
+  "chongfuxi_episode_chapter",
+  "chongfuxi_episode_chapter_retell",
+  "chongfuxi_episode_prepped",
+  "chongfuxi_episode_preview",
+] as const;
+
+export type EpisodeDeleted = {
+  id: number;
+  show: string;
+  episode: string;
+  title: string | null;
+  dry: boolean;
+  /** Rows removed (or, dry, that would be) per table; the episode's own row holds its lines, prep, line notes, blurbs, video and offset. */
+  removed: Record<string, number>;
+};
+
+/**
+ * Deletes an episode and everything kept about it: its row (subtitles, prep,
+ * line notes, blurbs, video, offset), its practice, progress, chapters,
+ * retellings, words prepped, lines previewed and its milestone, in one
+ * transaction. Words it added to the deck stay (they are the deck's now), as
+ * do Muse pages that pointed at it (they draw it as "An episode").
+ * By `id`, or by exact `show` and `episode`. `dry` counts without deleting.
+ */
+export async function deleteEpisode(sql: Sql, owner: string, input: Record<string, unknown>): Promise<EpisodeDeleted> {
+  await ensureTables(sql);
+  let id = typeof input.id === "number" ? input.id : typeof input.id === "string" && /^\d+$/.test(input.id) ? Number(input.id) : 0;
+  if (!id) {
+    const show = typeof input.show === "string" ? input.show.trim() : "";
+    const episode = typeof input.episode === "string" ? input.episode.trim() : "";
+    if (!show || !episode) throw new EpisodeError("Give { id } or { show, episode }.");
+    const [hit] = (await sql`select id::int as id from chongfuxi_episode where owner_email = ${owner} and show = ${show} and episode = ${episode}`) as unknown as { id: number }[];
+    if (!hit) throw new EpisodeError(`No episode "${show}" / "${episode}".`);
+    id = hit.id;
+  }
+  const [row] = (await sql`select id::int as id, show, episode, title from chongfuxi_episode where owner_email = ${owner} and id = ${id}`) as unknown as {
+    id: number;
+    show: string;
+    episode: string;
+    title: string | null;
+  }[];
+  if (!row) throw new EpisodeError("No such episode.");
+  const [ms] = (await sql`select to_regclass('chongfuxi_milestone') is not null as has`) as unknown as { has: boolean }[];
+  const tables = [...EPISODE_CHILDREN, ...(ms?.has ? ["chongfuxi_milestone"] : [])];
+  const where = (t: string) => (t === "chongfuxi_milestone" ? "owner_email = $1 and kind = 'episode' and key = $2::text" : "owner_email = $1 and episode_id = $2");
+  const removed: Record<string, number> = {};
+  for (const t of tables) {
+    const [c] = (await sql.query(`select count(*)::int as n from ${t} where ${where(t)}`, [owner, id])) as unknown as { n: number }[];
+    removed[t] = c?.n ?? 0;
+  }
+  removed.chongfuxi_episode = 1;
+  const dry = input.dry === true || input.dry === 1 || input.dry === "1" || input.dry === "true";
+  if (!dry) {
+    await sql.transaction([
+      ...tables.map((t) => sql.query(`delete from ${t} where ${where(t)}`, [owner, id])),
+      sql`delete from chongfuxi_episode where owner_email = ${owner} and id = ${id}`,
+    ]);
+  }
+  return { id: row.id, show: row.show, episode: row.episode, title: row.title, dry, removed };
+}

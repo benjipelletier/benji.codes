@@ -15439,3 +15439,49 @@ button.cf-how-text {
   font-size: 12px;
   color: var(--cf-ink-soft);
 }
+
+/* Watch by show: a show of two or more episodes folds open onto them, indented under a quiet rule. */
+.cf-show-chev {
+  flex: none;
+  color: var(--cf-ink-faint);
+  transition: transform 0.18s ease;
+}
+
+.cf-show.is-open .cf-show-chev {
+  transform: rotate(90deg);
+}
+
+.cf-show.is-open > .cf-show-head {
+  background: var(--cf-sunken);
+}
+
+.cfx .cf-show-eps {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 10px;
+  border-top: 1px solid var(--cf-rule);
+}
+
+.cf-show-eps li + li {
+  border-top: 1px solid var(--cf-rule);
+}
+
+.cf-show-eps .cf-stuck-body {
+  border-left: 2px solid var(--cf-rule);
+  padding-left: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-show-chev {
+    transition: none;
+  }
+}
+
+/* Watch's figures wrap rather than cut: the indent under a show leaves less room. */
+.cf-read-list .cf-stuck-gloss {
+  white-space: normal;
+}
+
+.cf-read-list .cf-fig {
+  white-space: nowrap;
+}

@@ -2375,6 +2375,16 @@ YouTube chapter feature".
   another release. One row per show and episode
   (`chongfuxi_episode`, made on first use); sending it again replaces the
   lines and clears the prep. Refused without Chinese.
+- **Delete** (same token): DELETE `/api/chongfuxi/agent/episodes?id=`
+  (or a body `{ id }` or `{ show, episode }`, exact; `?dry=1` or `{ dry:
+  true }` only counts) (`deleteEpisode`): the episode's row (lines, prep,
+  line notes, blurbs, video, offset) and every row keyed to it
+  (`EPISODE_CHILDREN`: retellings, practice cards, progress, chapters and
+  their retellings, words prepped, lines previewed) and its milestone, in
+  one transaction, answering the rows removed per table. Words it added to
+  the deck stay, and a Muse page that named it draws "An episode". Added
+  when the owner re-filed two short videos under the show Reels and the
+  old copies had to go.
 - **Material**: GET there lists them; `?id=` gives `brief`, every line (index,
   time, Chinese) and up to 400 words not known, each with its count and up to
   4 lines it is in (`episodeMaterial`). Measured as the text analyser
@@ -2465,7 +2475,17 @@ YouTube chapter feature".
   chapter's chip, and as the episode's share of each on the Words tab.
 - **On screen** (owner only, since subtitles aren't ours to serve; the list
   of episodes is public): "Watch" rows on Muse reviews (show, episode,
-  length, lines, % known, Prepped or Waiting for Muse); Today's Muse reviews
+  length, lines, % known, Prepped or Waiting for Muse), **by show** (the
+  owner found every episode on one page badly organised; `EpisodeRows`,
+  `byShow`): a show of two or more is one row (its name, how many
+  episodes, the range known, how many wait for Muse, a New badge while
+  folded) folding open onto its episodes, indented, without the show's
+  name; a show of one stays its episode's row. Shows run by their latest
+  change; a show whose episodes are all numbered (E01, Ep 2, 第3集) in
+  order, any other (Reels) newest first. A show folds open by itself
+  while it has something new, until the owner folds one; then what is
+  open is kept on the device (`cfx-watch-open`). Figures wrap between
+  themselves, never inside one. Today's Muse reviews
   button shows for them too. An episode (`EpisodeView`) is one screen like
   an app, not a page that scrolls (the owner's ask): a bar on top (close,
   the show and episode, "% known" opening Words), then two tabs (Script,

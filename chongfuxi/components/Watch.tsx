@@ -11,7 +11,7 @@
 // learn. (After, the whole episode's questions, was taken out at the owner's
 // request; a chapter's Check still retells it.)
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type {
   EpisodeHeard,
   EpisodeLineNote,
@@ -70,7 +70,91 @@ export function NewBadge() {
   return <span className="cf-new-badge">New</span>;
 }
 
-/** The episodes as rows on the Muse reviews screen. */
+/** Shows folded open on this device (Watch's groups), by name. */
+const OPEN_SHOWS_KEY = "cfx-watch-open";
+
+function readOpenShows(): string[] | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(OPEN_SHOWS_KEY) ?? "null");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An episode named by number (E01, Ep 2, 第3集, 12): a show of these runs in order; anything else (clips, reels) newest first. */
+const NUMBERED = /^(?:e|ep|episode|第)?\s*\d+\s*(?:集)?$/i;
+
+export type ShowGroup = { show: string; episodes: EpisodeListed[]; latest: number };
+
+/**
+ * Episodes by show: shows with the latest change first, a numbered show's
+ * episodes in order (E01, E02…), any other's newest first.
+ */
+export function byShow(episodes: EpisodeListed[]): ShowGroup[] {
+  const groups = new Map<string, EpisodeListed[]>();
+  for (const e of episodes) groups.set(e.show, [...(groups.get(e.show) ?? []), e]);
+  return [...groups]
+    .map(([show, eps]) => {
+      const numbered = eps.every((e) => NUMBERED.test(e.episode.trim()));
+      const sorted = numbered
+        ? [...eps].sort((a, b) => a.episode.localeCompare(b.episode, undefined, { numeric: true }))
+        : [...eps].sort((a, b) => b.at - a.at);
+      return { show, episodes: sorted, latest: Math.max(...eps.map((e) => Math.max(e.updatedAt, e.at))) };
+    })
+    .sort((a, b) => b.latest - a.latest);
+}
+
+/** The lowest and highest known share across a show's episodes, in whole percents to stay on one line: "89–95% known". */
+function knownRange(eps: EpisodeListed[]): string | null {
+  const ks = eps.map((e) => e.known).filter((k): k is number => k !== null);
+  if (!ks.length) return null;
+  const lo = Math.min(...ks);
+  const hi = Math.max(...ks);
+  const whole = (x: number) => Math.floor(x * 100 + 1e-9);
+  return whole(lo) === whole(hi) ? `${share(lo)} known` : `${whole(lo)}–${whole(hi)}% known`;
+}
+
+/** One episode's row; under its show it leaves the show's name off. */
+function EpisodeRow({ e, isNew, onOpen, inShow }: { e: EpisodeListed; isNew: boolean; onOpen: (id: number) => void; inShow: boolean }) {
+  return (
+    <button onClick={() => onOpen(e.id)}>
+      <span className="cf-stuck-body">
+        <span className="cf-read-title cf-zh">
+          {inShow ? e.episode : `${e.show} · ${e.episode}`}
+          {isNew && <NewBadge />}
+        </span>
+        <Figures parts={[clock(e.duration), `${fmt(e.lineCount)} lines`, e.known !== null && `${share(e.known)} known`]} />
+        {e.title && <span className="cf-stuck-why cf-read-why cf-zh">{e.title}</span>}
+      </span>
+      <span className={`cf-stuck-state is-${e.prepped ? "ready" : "none"}`}>{e.prepped ? "Prepped" : "Waiting for Muse"}</span>
+    </button>
+  );
+}
+
+/** Figures joined with " · ", a line breaking only between them, never inside one ("97.4% known"). */
+function Figures({ parts }: { parts: Array<string | false | null> }) {
+  const shown = parts.filter((x): x is string => !!x);
+  return (
+    <span className="cf-stuck-gloss">
+      {shown.map((x, i) => (
+        <Fragment key={i}>
+          {i > 0 && " · "}
+          <span className="cf-fig">{x}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The episodes on the Muse tab, by show (the owner found them all on one
+ * page hard to take in): a show of two or more is one row that folds open
+ * onto its episodes, with how many, how many are new and how much is known;
+ * a show of one is its episode's row as before. A show folds open by
+ * itself while it has something new; what is folded open is kept on the
+ * device.
+ */
 export function EpisodeRows({
   episodes,
   isNew,
@@ -83,7 +167,20 @@ export function EpisodeRows({
   /** The clip feed, across every episode (owner only: the subtitles aren't ours to show). */
   onClips?: () => void;
 }) {
+  const groups = useMemo(() => byShow(episodes), [episodes]);
+  const [open, setOpen] = useState<string[] | null>(null);
+  useEffect(() => setOpen(readOpenShows()), []);
   if (!episodes.length) return null;
+  const isOpen = (g: ShowGroup) => (open ? open.includes(g.show) : g.episodes.some(isNew));
+  const toggle = (g: ShowGroup) => {
+    const now = groups.filter((x) => (x === g ? !isOpen(x) : isOpen(x))).map((x) => x.show);
+    setOpen(now);
+    try {
+      localStorage.setItem(OPEN_SHOWS_KEY, JSON.stringify(now));
+    } catch {
+      // Kept for this visit only.
+    }
+  };
   return (
     <section className="cf-revive-group cf-read-group">
       <h3 className="cf-revive-h cf-watch-h">
@@ -95,23 +192,45 @@ export function EpisodeRows({
         )}
       </h3>
       <ul className="cf-stuck-list cf-read-list">
-        {episodes.map((e) => (
-          <li key={e.id}>
-            <button onClick={() => onOpen(e.id)}>
-              <span className="cf-stuck-body">
-                <span className="cf-read-title cf-zh">
-                  {e.show} · {e.episode}
-                  {isNew(e) && <NewBadge />}
+        {groups.map((g) => {
+          if (g.episodes.length === 1) {
+            const e = g.episodes[0];
+            return (
+              <li key={g.show}>
+                <EpisodeRow e={e} isNew={isNew(e)} onOpen={onOpen} inShow={false} />
+              </li>
+            );
+          }
+          const shown = isOpen(g);
+          const fresh = g.episodes.filter(isNew).length;
+          const waiting = g.episodes.filter((e) => !e.prepped).length;
+          const known = knownRange(g.episodes);
+          return (
+            <li key={g.show} className={`cf-show${shown ? " is-open" : ""}`}>
+              <button className="cf-show-head" aria-expanded={shown} onClick={() => toggle(g)}>
+                <span className="cf-stuck-body">
+                  <span className="cf-read-title cf-zh">
+                    {g.show}
+                    {fresh > 0 && !shown && <NewBadge />}
+                  </span>
+                  <Figures parts={[`${g.episodes.length} episodes`, known, waiting > 0 && `${waiting} waiting for Muse`]} />
                 </span>
-                <span className="cf-stuck-gloss">
-                  {clock(e.duration)} · {fmt(e.lineCount)} lines{e.known !== null && <> · {share(e.known)} known</>}
-                </span>
-                {e.title && <span className="cf-stuck-why cf-read-why cf-zh">{e.title}</span>}
-              </span>
-              <span className={`cf-stuck-state is-${e.prepped ? "ready" : "none"}`}>{e.prepped ? "Prepped" : "Waiting for Muse"}</span>
-            </button>
-          </li>
-        ))}
+                <svg className="cf-show-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                  <path d="M7 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {shown && (
+                <ul className="cf-show-eps">
+                  {g.episodes.map((e) => (
+                    <li key={e.id}>
+                      <EpisodeRow e={e} isNew={isNew(e)} onOpen={onOpen} inShow />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
