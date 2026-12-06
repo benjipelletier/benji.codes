@@ -1270,6 +1270,16 @@ https://claude.ai/artifact/DeuzxCG5gr2ZA357XALcmi. Agreed in three stages;
   understand, outlined learning, dashed not yet; each opening its word
   page), **Deeper** (its subtopics with both figures) with + Grow a level,
   and Remove (the node and everything under it; cards stay).
+- **A word's meaning in a topic** (`topicGloss`, `contextOf` in
+  `lib/topics.ts`): the dictionary sense that matches the topic, not the
+  word's first (the owner saw 小节 as "a minor matter; trivia" under rhythm
+  and meter, not "bar (music)"). Every CC-CEDICT sense of the word, split at
+  "; " (速度's one line holds "speed; rate; velocity; (music) tempo"),
+  scores a point for each word it shares with the English names of the
+  tree's nodes (musical → music, notes → note; "and", "the" and the like
+  left out); the best is shown, a second only if it matches as well; none
+  matching, the word's usual meaning. No model. A word row with no meaning
+  of its own (a list word, 节奏, which showed none) takes the dictionary's.
 - **Ideas** (the owner: "have suggested topics for me to build"): under
   the field on Topics' home, chips of topics to build (`IDEAS`), what the
   owner plays, codes and watches first (爵士乐, 和声, 乐器, 编程, 追剧,

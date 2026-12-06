@@ -10,7 +10,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Dict } from "@chongfuxi/lib/dict";
 import type { TopicFigures, TopicListed, TopicNode, TopicTree, TopicWord } from "@chongfuxi/lib/api";
-import { fluency, standingOf, tierOf, TIERS, type TierIndex } from "@chongfuxi/lib/topics";
+import { contextOf, fluency, standingOf, tierOf, TIERS, topicGloss, type TierIndex } from "@chongfuxi/lib/topics";
 import type { Sql } from "./db";
 import { frequencyOf } from "./frequency";
 import { EFFORT, MODEL } from "./lookup";
@@ -267,7 +267,8 @@ export async function removeTopic(sql: Sql, owner: string, id: number) {
 
 // ------------------------------------------------------------------ fluency
 
-type WordInfo = Omit<TopicWord, "tier">;
+/** A word's standing and reading, with every dictionary sense it has, for the topic to pick its meaning from (`topicGloss`). */
+type WordInfo = Omit<TopicWord, "tier"> & { senses: string[] };
 
 /** Where each word stands with the owner: in the deck, its Read and Recall strength, its reading and meaning. */
 async function standings(sql: Sql, owner: string, dict: Dict, words: string[]): Promise<Map<string, WordInfo>> {
@@ -282,13 +283,16 @@ async function standings(sql: Sql, owner: string, dict: Dict, words: string[]): 
   return new Map(
     words.map((word) => {
       const r = by.get(word);
-      const entry = r ? null : dict.lookup(word)[0];
+      const entries = dict.lookup(word);
+      const entry = entries[0];
       return [
         word,
         {
           word,
           pinyin: r ? shownPinyin(r.pinyin, r.defs) || null : entry?.p ?? null,
-          gloss: r?.glosses?.[0] ?? entry?.senses.slice(0, 2).join("; ") ?? null,
+          // A word row with no meaning of its own (a list word, 节奏) takes the dictionary's too.
+          gloss: r?.glosses?.[0] || entry?.senses.slice(0, 2).join("; ") || null,
+          senses: entries.flatMap((e) => e.senses),
           standing: standingOf({ inDeck: r?.status === "deck", read: r?.read ?? null, recall: r?.recall ?? null }),
           perBillion: frequencyOf(word),
         },
@@ -333,11 +337,16 @@ async function treeRows(sql: Sql, owner: string, rootId: number | null) {
 /** Each node's words and its subtree's (each word once), as TopicWords. */
 async function dress(sql: Sql, owner: string, dict: Dict, nodes: NodeRow[], words: WordRow[]) {
   const info = await standings(sql, owner, dict, [...new Set(words.map((w) => w.word))]);
+  // Each tree's English names, for the meaning a word shows in it.
+  const rootOf = new Map(nodes.map((n) => [n.id, n.root_id]));
+  const contexts = new Map<number, Set<string>>();
+  for (const root of new Set(nodes.map((n) => n.root_id))) contexts.set(root, contextOf(nodes.filter((n) => n.root_id === root).map((n) => n.title_en)));
   const own = new Map<number, TopicWord[]>();
   for (const w of words) {
-    const i = info.get(w.word)!;
+    const { senses, ...i } = info.get(w.word)!;
+    const context = contexts.get(rootOf.get(w.topic_id) ?? -1);
     const list = own.get(w.topic_id) ?? [];
-    list.push({ ...i, tier: w.tier as TierIndex });
+    list.push({ ...i, gloss: (context && topicGloss(senses, context)) || i.gloss, tier: w.tier as TierIndex });
     own.set(w.topic_id, list);
   }
   const kids = new Map<number, number[]>();

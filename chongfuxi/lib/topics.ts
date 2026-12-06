@@ -72,3 +72,35 @@ export function fluency(words: Array<{ standing: Standing; tier: number }>): { u
   }
   return { understand: all ? u / all : 0, say: all ? s / all : 0, words: words.length };
 }
+
+/**
+ * The meaning a topic shows for a word: the dictionary sense that matches the
+ * topic, so 小节 under music theory is "bar (music)", not "a minor matter;
+ * trivia" (its first sense). A sense scores a point for each word it shares
+ * with the topic's English names (its own and its subtopics', `contextOf`),
+ * forms folded together (musical → music, notes → note). The best matching
+ * sense, and a second only if it matches as well; null when none matches, to fall back to the usual.
+ */
+const STOP = new Set(["and", "the", "for", "with", "its", "your", "how", "what", "from", "into", "about", "other", "all", "kinds", "types", "basic", "basics"]);
+const stemOf = (w: string) => w.replace(/al$/, "").replace(/s$/, "");
+
+export function contextOf(titles: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const t of titles) for (const w of t.toLowerCase().match(/[a-z]+/g) ?? []) if (w.length >= 3 && !STOP.has(w)) out.add(stemOf(w));
+  return out;
+}
+
+export function topicGloss(senses: string[], context: Set<string>): string | null {
+  const score = (sense: string) => (sense.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => w.length >= 3 && context.has(stemOf(w))).length;
+  // A sense can hold several, "speed; rate; velocity; (music) tempo" (速度): each is its own.
+  const each = senses.flatMap((sense) => sense.split(/;\s*/)).filter(Boolean);
+  const scored = each.map((sense, i) => ({ sense, i, k: score(sense) })).filter((x) => x.k > 0);
+  if (!scored.length) return null;
+  scored.sort((a, b) => b.k - a.k || a.i - b.i);
+  // A second sense only when it matches as well as the first (音: "note (of musical scale)", not also "reading").
+  return scored
+    .filter((x) => x.k === scored[0].k)
+    .slice(0, 2)
+    .map((x) => x.sense)
+    .join("; ");
+}
