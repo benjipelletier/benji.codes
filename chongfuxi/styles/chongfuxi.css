@@ -15496,3 +15496,68 @@ button.cf-how-text {
 .cfx .cf-watch-delete:active {
   color: var(--cf-down);
 }
+
+/* A forgotten sentence's tapped words under its receipt: a row each, the word
+ * where the title sits, its Read card's bar lined up under
+ * the sentence's, and its wait before and now. */
+/* The sentence's row and each word's share columns, so every bar starts,
+ * ends and scales alike: bubble, name, bar, waits, Undo. */
+.cf-receipt.has-words .cf-receipt-top,
+.cf-receipt-word {
+  display: grid;
+  grid-template-columns: 9px 60px minmax(0, 1fr) 76px 62px;
+  gap: 8px;
+}
+
+.cf-receipt.has-words .cf-receipt-top > b {
+  max-width: none;
+}
+
+.cf-receipt.has-words .cf-receipt-span {
+  text-align: right;
+}
+
+.cf-receipt.has-words .cf-undo {
+  justify-self: end;
+}
+
+.cf-receipt-words {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  --cf-tone: var(--cf-down);
+}
+
+.cf-receipt-word {
+  align-items: center;
+  min-height: 22px;
+}
+
+/* The bubble's column, left empty, so the words sit under "Sentence". */
+.cf-receipt-word::before {
+  content: "";
+}
+
+.cf-receipt-word > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cf-down);
+}
+
+.cf-receipt-word .cf-meter {
+  height: 6px;
+}
+
+.cf-meter.is-waiting {
+  opacity: 0.6;
+}
+
+/* Before the server answers: the same receipt, a little quieter. */
+.cf-receipt.is-pending .cf-receipt-span {
+  color: var(--cf-ink-faint);
+}

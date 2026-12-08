@@ -78,6 +78,33 @@ interface Receipt {
   was: number | null;
   days: number | null;
   chips: Chip[];
+  /** The words tapped on a forgotten sentence, each with its Read card's wait before and now (null until the server says). */
+  words: Array<{ word: string; was: number | null; days: number | null }>;
+  /** Drawn at once from the card's own intervals, before the server has answered (or while answers wait to be sent). */
+  pending?: boolean;
+}
+
+/** Tapped words given a row of their own under a sentence's receipt; any more are counted in a chip. */
+const WORD_ROWS = 4;
+
+/**
+ * The receipt as it can be drawn the moment the answer is given: the wait the
+ * card showed for that answer, and the words tapped, still to lapse. The
+ * server's receipt replaces it (the owner didn't see one after a sentence
+ * with tapped words, whose answer takes the server longest).
+ */
+function pendingReceipt(card: SessionCard, grade: Grade, id: string, tapped: string[]): Receipt {
+  const days = card.kind === "sentence" && grade === "good" && card.wouldRetire ? null : (card.intervals[grade] ?? null);
+  return {
+    id,
+    title: card.word ? card.word.word : "Sentence",
+    grade,
+    was: null,
+    days,
+    chips: tapped.length > WORD_ROWS ? [{ n: `+${tapped.length - WORD_ROWS}`, label: "lapsing", tone: "down" }] : [],
+    words: tapped.slice(0, WORD_ROWS).map((word) => ({ word, was: null, days: null })),
+    pending: true,
+  };
 }
 
 function receiptOf(card: SessionCard, grade: Grade, r: ReviewResult, id: string, streak: number): Receipt {
@@ -100,14 +127,22 @@ function receiptOf(card: SessionCard, grade: Grade, r: ReviewResult, id: string,
     const { now, need } = r.cleanReads;
     chips.push({ n: "●".repeat(Math.min(now, need)) + "○".repeat(Math.max(0, need - now)), label: r.retired ? "retired" : "clean reads", tone: "sentence" });
   }
-  for (const l of r.lapses.slice(0, 2)) chips.push({ n: l.word, label: `lapsed, ${span(l.days)}`, tone: "down" });
-  if (r.lapses.length > 2) chips.push({ n: `+${r.lapses.length - 2}`, label: "lapsed", tone: "down" });
+  // Each lapsed word has a row of its own with its bar (ReceiptStrip); only those past WORD_ROWS are a chip.
+  if (r.lapses.length > WORD_ROWS) chips.push({ n: `+${r.lapses.length - WORD_ROWS}`, label: "more lapsed", tone: "down" });
   if (!card.word && r.exposed.length) chips.push({ n: String(r.exposed.length), label: r.exposed.length === 1 ? "word read" : "words read" });
   if (r.firstSeen.length) chips.push({ n: card.word ? "1st" : String(r.firstSeen.length), label: card.word ? "time in a sentence" : "first in context", tone: "new" });
   if (r.revived) chips.push({ n: `+${r.revived}`, label: r.revived === 1 ? "sentence back" : "sentences back", tone: "sentence" });
   if (streak >= 3) chips.push({ n: String(streak), label: "in a row", tone: "up" });
 
-  return { id, title: card.word ? card.word.word : "Sentence", grade, was: r.was, days: r.retired ? null : r.days, chips };
+  return {
+    id,
+    title: card.word ? card.word.word : "Sentence",
+    grade,
+    was: r.was,
+    days: r.retired ? null : r.days,
+    chips,
+    words: r.lapses.slice(0, WORD_ROWS).map((l) => ({ word: l.word, was: l.was, days: l.days })),
+  };
 }
 
 /** A word's HSK levels, old and 3.0, or that it is in neither. */
@@ -120,12 +155,44 @@ function SourceOf({ sentence }: { sentence: SentenceInfo | null }) {
 /** Where a wait of so many days sits on the meter: a log scale, full at two years. */
 const onMeter = (days: number | null) => (days === null ? 0 : Math.min(1, Math.log1p(days) / Math.log1p(730)));
 
+/** A tapped word's row under a sentence's receipt: the word, its Read card's bar, and its wait before and now. */
+function ReceiptWord({ w, pending }: { w: Receipt["words"][number]; pending?: boolean }) {
+  const known = w.days !== null;
+  return (
+    <li className="cf-receipt-word">
+      <b className="cf-zh">{w.word}</b>
+      <div
+        className={`cf-meter${known ? "" : " is-waiting"}`}
+        style={{ "--from": `${onMeter(w.was) * 100}%`, "--to": `${known ? onMeter(w.days) * 100 : 0}%` } as React.CSSProperties}
+        role="img"
+        aria-label={known ? `Lapsed: back in ${span(w.days!)}${w.was === null ? "" : `, was ${span(w.was)}`}` : "Lapsing"}
+      >
+        {known && <i className="cf-meter-fill" />}
+        {w.was !== null && <i className="cf-meter-was" />}
+      </div>
+      <span className="cf-receipt-span">
+        {known ? (
+          <>
+            {w.was === null ? "new" : span(w.was)} <em>→</em> <b>{span(w.days!)}</b>
+          </>
+        ) : (
+          <em>{pending ? "lapsing…" : "lapsed"}</em>
+        )}
+      </span>
+    </li>
+  );
+}
+
 function ReceiptStrip({ r, onUndo, undoing }: { r: Receipt; onUndo?: () => void; undoing: boolean }) {
   const from = onMeter(r.was);
   const to = r.days === null ? 1 : onMeter(r.days);
   return (
-    // Keyed by the answer, so each one plays in afresh.
-    <section key={r.id} className={`cf-receipt is-${r.grade}`} aria-live="polite">
+    // Keyed by the answer (and whether it is the server's yet), so each one plays in afresh.
+    <section
+      key={`${r.id}${r.pending ? " pending" : ""}`}
+      className={`cf-receipt is-${r.grade}${r.words.length ? " has-words" : ""}${r.pending ? " is-pending" : ""}`}
+      aria-live="polite"
+    >
       <div className="cf-receipt-top">
         <i className={`cf-bubble${r.grade === "forgot" ? " is-forgot" : ""}`} />
         <b>{r.title}</b>
@@ -139,7 +206,8 @@ function ReceiptStrip({ r, onUndo, undoing }: { r: Receipt; onUndo?: () => void;
           {r.was !== null && <i className="cf-meter-was" />}
         </div>
         <span className="cf-receipt-span">
-          {r.was === null ? "new" : span(r.was)} <em>→</em> <b>{r.days === null ? "retired" : span(r.days)}</b>
+          {r.pending ? "" : r.was === null ? "new " : `${span(r.was)} `}
+          <em>→</em> <b>{r.days === null ? "retired" : span(r.days)}</b>
         </span>
         {onUndo && (
           <button className="cf-undo" disabled={undoing} onClick={onUndo} aria-label={`Undo: answer ${r.title} again`}>
@@ -150,6 +218,13 @@ function ReceiptStrip({ r, onUndo, undoing }: { r: Receipt; onUndo?: () => void;
           </button>
         )}
       </div>
+      {r.words.length > 0 && (
+        <ul className="cf-receipt-words" aria-label="Words you tapped">
+          {r.words.map((w) => (
+            <ReceiptWord key={w.word} w={w} pending={r.pending} />
+          ))}
+        </ul>
+      )}
       {r.chips.length > 0 && (
         <ul className="cf-facts">
           {r.chips.map((c, i) => (
@@ -737,7 +812,8 @@ export function Session({
       try {
         const result = await send<ReviewResult>("review", { ...input, sentAt: Date.now() });
         outbox.remove(input.id);
-        if (!result.duplicate) setLast(receiptOf(shown, input.grade, result, input.id, run));
+        // Only onto its own receipt: a later answer's (drawn at once) is left alone.
+        if (!result.duplicate) setLast((cur) => (cur && cur.id !== input.id ? cur : receiptOf(shown, input.grade, result, input.id, run)));
         setLog((l) => l.map((a) => (a.id === input.id ? { ...a, days: result.retired ? null : result.days, lapsed: result.lapsed } : a)));
         refresh();
       } catch (e) {
@@ -790,6 +866,7 @@ export function Session({
     setLog((l) => [...l, { id: input.id, card, grade, days: undefined }]);
     streak.current = grade === "good" ? streak.current + 1 : 0;
     offline.markAnswered(card.id);
+    setLast(pendingReceipt(card, grade, input.id, card.kind === "sentence" && grade === "forgot" ? words : []));
     void post(input, card, streak.current);
     setAnswered((n) => n + 1);
     next(grade);

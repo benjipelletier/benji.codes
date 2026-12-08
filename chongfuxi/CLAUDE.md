@@ -1454,7 +1454,19 @@ the design was silent and are still to be confirmed.
   words, words read in context, sentences brought back, Got its in a row. The
   chips wrap onto as many lines as they need, all in view (the owner's
   choice over a sideways scroll that hid the last ones). `submitReview` returns the
-  detail; nothing reads it back later.
+  detail; nothing reads it back later. **A sentence forgotten with words
+  tapped** has a row under its meter for each word that lapsed (up to
+  `WORD_ROWS`, 4; more as a chip): the word in Forgot's red, its Read
+  card's meter from the wait it had to the one it has now, and both
+  waits, every row on the same columns as the sentence's so the bars
+  compare (the owner asked to see how the tapped words moved; they were
+  two "lapsed, 2d" chips). **Drawn at once** (`pendingReceipt`): the
+  moment an answer is given, the receipt shows from the card's own
+  `intervals` ("→ 1d") with the tapped words "lapsing…", and the server's
+  replaces it when it comes (only its own: a later answer's is left
+  alone). The owner didn't see the bar after a sentence with tapped
+  words, the answer the server takes longest over, so it likely came only
+  as the next card was answered.
 - **One screen**: Today and a session never scroll the page on a phone. Today
   closes up below 940px of height; a session is exactly `100dvh` and a card
   with more on it than fits scrolls inside itself. The word on a card is always
