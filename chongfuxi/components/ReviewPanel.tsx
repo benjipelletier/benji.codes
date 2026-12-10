@@ -1256,6 +1256,17 @@ export function Session({
                   </li>
                 ))}
               </ul>
+              {/* The words the English could also mean, so the answer is narrowed, not given (面对, not 面临). */}
+              {card.notThese && card.notThese.length > 0 && (
+                <p className="cf-not-these">
+                  <span>not</span>
+                  {card.notThese.map((w) => (
+                    <b key={w} className="cf-zh">
+                      {w}
+                    </b>
+                  ))}
+                </p>
+              )}
               {card.sentence && blankOut(card.sentence.zh, card.word.word) && !revealed && (
                 <p className="cf-card-zh">{blankOut(card.sentence.zh, card.word.word)}</p>
               )}
@@ -1269,6 +1280,14 @@ export function Session({
                   })()}
                   {card.alternatives && card.alternatives.length > 0 && (
                     <p className="cf-muted cf-also">Also means this: {card.alternatives.join("、")}</p>
+                  )}
+                  {canWrite && (
+                    <SaidPicker
+                      card={card}
+                      onChange={(notThese) => setQueue((q) => q.map((c) => (c.id === card.id ? { ...c, notThese } : c)))}
+                      onSkip={() => !leaving && next("skip")}
+                      onError={(e) => setError(message(e))}
+                    />
                   )}
                   {canWrite && !card.meaning && (
                     <PromptPicker
@@ -1596,6 +1615,112 @@ function Definitions({
  * goes back to the automatic ones (the owner's ask: Recall sometimes showed
  * the wrong meaning).
  */
+/**
+ * "I said another word" on a Recall card's back (the owner said 面临 for
+ * 面对's "to face; to confront"): pick the word said, or type it, and the
+ * pair is kept, so each card names the other on its front from then on. A
+ * tap on one picked takes it back. The card can then be passed by, neither
+ * Got it nor Forgot: it stays due and comes back saying "not 面临".
+ */
+function SaidPicker({
+  card,
+  onChange,
+  onSkip,
+  onError,
+}: {
+  card: SessionCard;
+  onChange: (notThese: string[]) => void;
+  onSkip: () => void;
+  onError: (e: unknown) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [typed, setTyped] = useState("");
+  const own = card.word!.word;
+  const named = card.notThese ?? [];
+  const choices = [...new Set([...named, ...(card.alternatives ?? []), ...(card.mightSay ?? []), ...picked])].filter((w) => w !== own);
+  const save = async (said: string, remove: boolean) => {
+    setSaving(true);
+    try {
+      const r = await send<{ said: string }>("said", { cardId: card.id, said, remove });
+      const now = remove ? picked.filter((w) => w !== r.said) : [...picked.filter((w) => w !== r.said), r.said];
+      setPicked(now);
+      onChange(remove ? named.filter((w) => w !== r.said) : [r.said, ...named.filter((w) => w !== r.said)]);
+      setTyped("");
+    } catch (e) {
+      onError(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (!open) {
+    return (
+      <button className="cf-link cf-prompt-fix" onClick={() => setOpen(true)}>
+        I said another word
+      </button>
+    );
+  }
+  return (
+    <div className="cf-prompt-pick cf-said-pick">
+      <p className="cf-muted">Which did you say?</p>
+      {choices.length > 0 && (
+        <div className="cf-prompt-chips">
+          {choices.map((w) => {
+            const on = picked.includes(w);
+            return (
+              <button
+                key={w}
+                className={`cf-prompt-chip cf-zh${on ? " is-on" : ""}`}
+                aria-pressed={on}
+                disabled={saving}
+                onClick={() => void save(w, on)}
+              >
+                {w}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <form
+        className="cf-said-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (typed.trim()) void save(typed.trim(), false);
+        }}
+      >
+        <input
+          className="cf-zh"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder="Another word"
+          lang="zh"
+          maxLength={12}
+          aria-label="The word you said"
+        />
+        <button className="cf-link" disabled={saving || !typed.trim()}>
+          Add
+        </button>
+      </form>
+      {picked.length > 0 && (
+        <p className="cf-muted cf-said-note">
+          From now on this card says “not {picked.join("、")}”, and {picked.length === 1 ? "that card says" : "those cards say"} “not {own}”.
+        </p>
+      )}
+      <div className="cf-prompt-foot">
+        {picked.length > 0 && (
+          <button className="cf-link" onClick={onSkip}>
+            Pass this card for now
+          </button>
+        )}
+        <button className="cf-link" onClick={() => setOpen(false)}>
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PromptPicker({ card, onChange, onError }: { card: SessionCard; onChange: (prompt: string[] | null) => void; onError: (e: unknown) => void }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);

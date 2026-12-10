@@ -1394,6 +1394,28 @@ the design was silent and are still to be confirmed.
   `chongfuxi_card_prompt` (made on first use) and sent as `prompt` on the
   card; its back then shows the chosen meaning's reading (调 asked as "to
   adjust" is tiáo), and the same-meaning words follow the chosen senses.
+  **Which word it wants** (December 2026; the owner said 面临 for 面对's
+  "to face; to confront": "not wrong but that's not what this card is").
+  Under the prompt, on front and back, "not 面临 正视": up to `NOT_THESE`
+  (4) deck words the English could also mean, struck through
+  (`notThese` on the card, `notTheseFor` in `saidinstead.ts`): first the
+  words said instead of this one, or this one instead of them, newest
+  first; then deck words sharing one of the prompt's English keys at
+  `NEAR_TOP` in their entries (Synonyms' `chongfuxi_gloss_key`, keys of
+  more than 12 words left out, a verb key only with a verb so "to face"
+  doesn't bring 脸, a word inside the other never). **I said another
+  word** on the back (owner) lists those, the same-meaning words and up
+  to 8 more synonyms (`mightSay`) as chips, with a field for one not
+  offered: a tap keeps the pair (`chongfuxi_said_instead`, made on first
+  use; route `said` POST `{ cardId, said, remove? }`, `recordSaid`: Han,
+  up to 12 characters, not the card's own word), both ways, so each card
+  names the other from then on, any number of them; a picked chip tapped
+  again takes it back. Then "Pass this card for now" moves on with no
+  answer (it stays due and comes back naming them), or Forgot / Got it as
+  usual. Asked about at the same time: a card recalling every synonym of a
+  meaning at once; not built (one answer would move several words'
+  schedules at once; Synonyms' "which one fits" quiz covers telling them
+  apart).
 - **Meanings** (taken out): a meaning on the back of a Read card could be
   tapped to give it its own card under the same word, and merged back
   later. The owner wasn't using it, so the card back lists meanings as

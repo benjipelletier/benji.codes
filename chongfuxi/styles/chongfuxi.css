@@ -15571,3 +15571,53 @@ button.cf-how-text {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* A Recall card's "not 面临": the words the English could also mean, quiet under the prompt. */
+.cfx .cf-not-these {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: -6px 0 14px;
+  font-size: 14px;
+  color: var(--cf-ink-faint);
+}
+
+.cf-not-these > b {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--cf-ink-soft) 60%, transparent);
+  text-decoration-thickness: 1.5px;
+}
+
+/* "I said another word": the chips, then a field for one not offered. */
+.cf-said-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cfx .cf-said-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: none;
+  color: var(--cf-ink);
+  font-size: 16px;
+}
+
+.cfx .cf-said-form .cf-link {
+  min-height: 44px;
+}
+
+.cfx .cf-said-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}

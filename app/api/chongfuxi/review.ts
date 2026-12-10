@@ -11,6 +11,7 @@ import type { Sql } from "./db";
 import { dictEntry, loadHeadwords } from "./headwords";
 import { ensureWholeWords, lockFor, unmarkFor } from "./wholewords";
 import { learnWhole } from "@chongfuxi/lib/unlock";
+import { notTheseFor } from "./saidinstead";
 import type {
   DailyKind,
   DailyMax,
@@ -813,6 +814,10 @@ async function dress(sql: Sql, owner: string, cards: CardRow[], day: StudyDay, a
           `) as unknown as Array<{ word: string }>)
         : [];
       card.alternatives = others.map((o) => o.word);
+      // The words to tell it from on the front (面对, not 面临), and more for "I said another word".
+      const told = await notTheseFor(sql, owner, word.word, senses);
+      card.notThese = told.notThese;
+      card.mightSay = told.mightSay;
     }
     out.push(card);
   }

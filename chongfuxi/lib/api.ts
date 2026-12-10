@@ -266,6 +266,14 @@ export interface SessionCard {
   sentence: SentenceInfo | null;
   /** Produce: other deck words with the same meaning, to grade yourself fairly. */
   alternatives?: string[];
+  /**
+   * Recall only: deck words the English could also mean, named on the front
+   * ("not 面临") so the answer is narrowed without being given away: words
+   * said instead before, then near-synonyms.
+   */
+  notThese?: string[];
+  /** Recall only: more near-synonyms, offered under "I said another word" on the back. */
+  mightSay?: string[];
   /** Days until it would come back for each answer. */
   intervals: Record<Grade, number>;
   /** Never answered here or in Pleco. */
