@@ -10631,62 +10631,6 @@ button.cf-how-text {
   font-weight: 500;
 }
 
-.cfx .cf-ep-word {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--cf-rule);
-  border-radius: 12px;
-  background: var(--cf-surface);
-  color: var(--cf-ink);
-  text-align: left;
-  font: inherit;
-}
-
-.cf-ep-word-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.cf-ep-word-head .cf-zh {
-  font-size: 19px;
-  font-weight: 700;
-}
-
-.cf-ep-py {
-  color: var(--cf-ink-soft);
-  font-size: 14px;
-}
-
-.cf-ep-count,
-.cf-ep-in {
-  margin-left: auto;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--cf-ink-faint);
-}
-
-.cf-ep-in {
-  color: var(--cf-up);
-}
-
-.cf-ep-gloss {
-  font-size: 13px;
-  color: var(--cf-ink-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cf-ep-note {
-  font-size: 13px;
-  line-height: 1.45;
-}
-
 .cf-ep-names {
   margin: 12px 0 0;
   font-size: 13px;

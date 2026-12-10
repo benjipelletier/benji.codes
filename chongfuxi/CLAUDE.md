@@ -2683,8 +2683,8 @@ YouTube chapter feature".
     first, 40 at a time, a tap opening the word's page. The must-knows
     ("Learn before watching", with a link to their Muse list) were above it
     until the owner had them taken out; they still mark the script and
-    fill the list. Then the names, the other
-    words not known.
+    fill the list. Then the names. (A "Show N more words not known" button
+    went with the must-knows: those words are under New.)
   - **After** (Muse's questions on the whole episode, graded as a
     reading's retelling) was a fourth tab until the owner had it taken
     out; the questions stay in the prep and Muse's material, and a

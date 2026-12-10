@@ -19,7 +19,6 @@ import type {
   EpisodeProgress,
   EpisodeTrouble,
   EpisodeView as Episode,
-  EpisodeWord,
   LineNoteKind,
   TextToken,
 } from "@chongfuxi/lib/api";
@@ -592,22 +591,6 @@ function FrequencyList({ ep }: { ep: Episode }) {
         </button>
       )}
     </section>
-  );
-}
-
-function WordRow({ w }: { w: EpisodeWord }) {
-  return (
-    <li>
-      <button className="cf-ep-word" onClick={() => wordpage.openWordPage(w.word)}>
-        <span className="cf-ep-word-head">
-          <span className="cf-zh">{w.word}</span>
-          {w.pinyin && <span className="cf-ep-py">{displayPinyin(w.pinyin)}</span>}
-          {w.inDeck ? <span className="cf-ep-in">✓ learnt</span> : w.count > 0 && <span className="cf-ep-count">×{w.count}</span>}
-        </span>
-        {w.gloss && <span className="cf-ep-gloss">{w.gloss}</span>}
-        {w.note && <span className="cf-ep-note">{w.note}</span>}
-      </button>
-    </li>
   );
 }
 
@@ -1697,7 +1680,6 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
   const [clips, setClips] = useState(false);
   // Before you watch: the quick pass over its new words and hard lines.
   const [preview, setPreview] = useState(false);
-  const [nice, setNice] = useState(false);
   // Deleting the episode: asked first, then gone (the owner's, from the bin in the top bar).
   const [deleting, setDeleting] = useState<null | "ask" | "busy">(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -1911,7 +1893,6 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
     if (row && script.current) script.current.scrollTo({ top: Math.max(0, topIn(script.current, row) - 80), behavior: "smooth" });
   };
 
-  const niceWords = ep?.words.filter((w) => w.tier === "nice") ?? [];
   const times = ep ? spans(ep) : [];
   // How many lines each chapter's walk stops at.
   const stopCounts = useMemo(() => (ep ? ep.scenes.map((_, c) => walkStops(ep, c).length) : []), [ep]);
@@ -2091,20 +2072,6 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
             <p className="cf-muted cf-ep-names">
               Names: <span className="cf-zh">{ep.names.join("、")}</span>
             </p>
-          )}
-          {niceWords.length > 0 && (
-            <section className="cf-ep-words">
-              <button className="cf-link" onClick={() => setNice(!nice)}>
-                {nice ? "Hide" : "Show"} {fmt(niceWords.length)} more words not known
-              </button>
-              {nice && (
-                <ul>
-                  {niceWords.map((w) => (
-                    <WordRow key={w.word} w={w} />
-                  ))}
-                </ul>
-              )}
-            </section>
           )}
         </div>
       )}
