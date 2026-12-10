@@ -546,7 +546,7 @@ function FrequencyList({ ep }: { ep: Episode }) {
     }
     return [...counts.values()]
       .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, "zh"))
-      .map((r) => ({ ...r, pinyin: info.get(r.word)?.pinyin ?? null, gloss: info.get(r.word)?.gloss ?? null }));
+      .map((r) => ({ ...r, pinyin: info.get(r.word)?.pinyin ?? null, gloss: info.get(r.word)?.gloss ?? null, hsk: ep.hsk?.[r.word] ?? null }));
   }, [ep]);
   const by = (k: "all" | FreqStanding) => (k === "all" ? rows : rows.filter((r) => r.k === k));
   const list = by(filter);
@@ -577,8 +577,16 @@ function FrequencyList({ ep }: { ep: Episode }) {
             <button className={`cf-freq-row is-${r.k}`} onClick={() => wordpage.openWordPage(r.word)}>
               <i className="cf-freq-dot" aria-label={r.k === "unknown" ? "new" : r.k} />
               <span className="cf-zh">{r.word}</span>
-              <span className="cf-freq-gloss">
-                {r.k === "name" ? "name" : [r.pinyin && displayPinyin(r.pinyin), r.gloss].filter(Boolean).join(" · ")}
+              <span className="cf-freq-text">
+                <span className="cf-freq-gloss">
+                  {r.k === "name" ? "name" : [r.pinyin && displayPinyin(r.pinyin), r.gloss].filter(Boolean).join(" · ")}
+                </span>
+                {r.hsk && (
+                  <span className="cf-freq-hsk">
+                    {r.hsk.old && <span className={`cf-tag cf-hsk cf-level is-l${r.hsk.old}`}>HSK {r.hsk.old}</span>}
+                    {r.hsk.v3 && <span className={`cf-tag cf-hsk cf-level is-l${r.hsk.v3.split("-")[0]}`}>HSK 3.0: {r.hsk.v3.replace("-", "–")}</span>}
+                  </span>
+                )}
               </span>
               <b className="cf-freq-n">×{fmt(r.count)}</b>
             </button>

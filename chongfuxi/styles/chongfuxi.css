@@ -15656,6 +15656,19 @@ button.cf-how-text {
   color: var(--cf-ink-soft);
 }
 
+.cf-freq-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cf-freq-hsk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .cf-freq-gloss {
   min-width: 0;
   font-size: 13px;

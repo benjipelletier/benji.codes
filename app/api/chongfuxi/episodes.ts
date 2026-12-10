@@ -760,6 +760,18 @@ export async function openEpisode(sql: Sql, owner: string, dict: Dict, id: numbe
   const names = new Set(namesOf(prep));
   const longer = [...saidAll.keys()].filter((w) => [...w].length > 1 && !names.has(w) && a.looks[w]);
   const owned = await inDeck(sql, owner, longer);
+  // Each word's HSK levels, for the list by how often they're said: only words with one.
+  const hsk: EpisodeView["hsk"] = {};
+  const said = [...saidAll.keys()];
+  if (said.length) {
+    const rows = (await sql`
+      select word, lists from chongfuxi_word where owner_email = ${owner} and word = any(${said}::text[]) and cardinality(lists) > 0
+    `) as unknown as Array<{ word: string; lists: string[] }>;
+    for (const x of rows) {
+      const h = hskOf(x.lists);
+      if (h.old || h.v3) hsk[x.word] = h;
+    }
+  }
   const outside = longer.filter((w) => !owned.has(w));
   for (const w of [...rest].reverse()) {
     const entry = dict.lookup(w.word)[0];
@@ -799,6 +811,7 @@ export async function openEpisode(sql: Sql, owner: string, dict: Dict, id: numbe
     autoScenes: !prep?.scenes.length,
     words,
     names: prep?.names ?? [],
+    hsk,
     cast: castOf(prep, a.looks, found),
     questions: prep?.questions ?? [],
     retells: retells.map((t) => ({ ...t.result, q: t.q, answer: t.answer, at: Math.round(t.at) })),

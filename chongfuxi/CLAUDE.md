@@ -2679,6 +2679,8 @@ YouTube chapter feature".
     browser from the script's own words, most said first, each with a
     dot for how it stands (new amber, learning blue, known green, a name
     a ring), the reading and meaning where the episode's words have them,
+    its HSK levels as pills under them (old and 3.0, as on a card; `hsk`
+    on the episode, from the lists each word is on, only words with one),
     and "×12"; All / New / Learning / Known filters with their counts, New
     first, 40 at a time, a tap opening the word's page. The must-knows
     ("Learn before watching", with a link to their Muse list) were above it

@@ -1669,6 +1669,8 @@ export interface EpisodeView extends EpisodeListed {
   /** Words not known, Muse's must-knows first, then by how often they are said. */
   words: EpisodeWord[];
   names: string[];
+  /** The HSK levels (old and 3.0) of the script's words that have one, from the lists they are on. */
+  hsk: Record<string, WordInfo["hsk"]>;
   /** Who's who, Muse's cast; or the names alone, with no who, until it writes one. */
   cast: EpisodeCastMember[];
   questions: Array<{ zh: string; en: string }>;
