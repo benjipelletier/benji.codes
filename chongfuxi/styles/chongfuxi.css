@@ -15610,7 +15610,7 @@ button.cf-how-text {
 
 .cfx .cf-freq-row {
   display: grid;
-  grid-template-columns: 8px auto minmax(0, 1fr) auto;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -15656,17 +15656,34 @@ button.cf-how-text {
   color: var(--cf-ink-soft);
 }
 
-.cf-freq-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+/* Both HSK levels in one split pill: "● 6 | ● 3.0 7–9". */
+.cf-freq-hsk {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--cf-sunken);
+  color: var(--cf-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.cf-freq-hsk {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.cf-freq-hsk > span {
+  display: inline-flex;
+  align-items: center;
+  height: 12px;
+  padding: 0 7px;
+}
+
+.cf-freq-hsk > .cf-level + .cf-level {
+  border-top: 0;
+  border-left: 1px solid var(--cf-rule);
+}
+
+.cf-freq-hsk .cf-hsk::before {
+  margin-right: 4px;
 }
 
 .cf-freq-gloss {

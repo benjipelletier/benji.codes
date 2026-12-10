@@ -577,17 +577,17 @@ function FrequencyList({ ep }: { ep: Episode }) {
             <button className={`cf-freq-row is-${r.k}`} onClick={() => wordpage.openWordPage(r.word)}>
               <i className="cf-freq-dot" aria-label={r.k === "unknown" ? "new" : r.k} />
               <span className="cf-zh">{r.word}</span>
-              <span className="cf-freq-text">
-                <span className="cf-freq-gloss">
-                  {r.k === "name" ? "name" : [r.pinyin && displayPinyin(r.pinyin), r.gloss].filter(Boolean).join(" · ")}
-                </span>
-                {r.hsk && (
-                  <span className="cf-freq-hsk">
-                    {r.hsk.old && <span className={`cf-tag cf-hsk cf-level is-l${r.hsk.old}`}>HSK {r.hsk.old}</span>}
-                    {r.hsk.v3 && <span className={`cf-tag cf-hsk cf-level is-l${r.hsk.v3.split("-")[0]}`}>HSK 3.0: {r.hsk.v3.replace("-", "–")}</span>}
-                  </span>
-                )}
+              <span className="cf-freq-gloss">
+                {r.k === "name" ? "name" : [r.pinyin && displayPinyin(r.pinyin), r.gloss].filter(Boolean).join(" · ")}
               </span>
+              {r.hsk ? (
+                <span className="cf-freq-hsk" aria-label={[r.hsk.old && `HSK ${r.hsk.old}`, r.hsk.v3 && `HSK 3.0 ${r.hsk.v3}`].filter(Boolean).join(", ")}>
+                  {r.hsk.old && <span className={`cf-hsk cf-level is-l${r.hsk.old}`}>{r.hsk.old}</span>}
+                  {r.hsk.v3 && <span className={`cf-hsk cf-level is-l${r.hsk.v3.split("-")[0]}`}>3.0 {r.hsk.v3.replace("-", "–")}</span>}
+                </span>
+              ) : (
+                <span />
+              )}
               <b className="cf-freq-n">×{fmt(r.count)}</b>
             </button>
           </li>
