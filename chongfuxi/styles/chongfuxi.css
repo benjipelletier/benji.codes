@@ -10687,14 +10687,6 @@ button.cf-how-text {
   line-height: 1.45;
 }
 
-.cfx .cf-ep-list {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 10px;
-  text-decoration: none;
-}
-
 .cf-ep-names {
   margin: 12px 0 0;
   font-size: 13px;

@@ -2674,14 +2674,16 @@ YouTube chapter feature".
     drill (`PrepDrill`), and listening through the trouble lines. The
     server still has their parts (the plan, `chapterStep`'s retelling,
     `chongfuxi_episode_chapter`, the listening deck), unused by the app.
-  - **Words**: readiness and its graph, how the lines read, the
-    must-knows and their list, then **every word by how often it's
-    said** (the owner asked for it; `FrequencyList`): counted in the
+  - **Words**: readiness and its graph, how the lines read, then
+    **every word by how often it's said** (the owner asked for it; `FrequencyList`): counted in the
     browser from the script's own words, most said first, each with a
     dot for how it stands (new amber, learning blue, known green, a name
     a ring), the reading and meaning where the episode's words have them,
-    and "×12"; All / New / Learning / Known filters with their counts, 40
-    at a time, a tap opening the word's page. Then the names, the other
+    and "×12"; All / New / Learning / Known filters with their counts, New
+    first, 40 at a time, a tap opening the word's page. The must-knows
+    ("Learn before watching", with a link to their Muse list) were above it
+    until the owner had them taken out; they still mark the script and
+    fill the list. Then the names, the other
     words not known.
   - **After** (Muse's questions on the whole episode, graded as a
     reading's retelling) was a fourth tab until the owner had it taken

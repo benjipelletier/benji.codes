@@ -532,7 +532,7 @@ const HAN_RE = /\p{Script=Han}/u;
  * a name), filtered by that, 40 at a time. A tap opens the word's page.
  */
 function FrequencyList({ ep }: { ep: Episode }) {
-  const [filter, setFilter] = useState<"all" | FreqStanding>("all");
+  const [filter, setFilter] = useState<"all" | FreqStanding>("unknown");
   const [shown, setShown] = useState(FREQ_PAGE);
   const rows = useMemo(() => {
     const names = new Set(ep.names);
@@ -1911,7 +1911,6 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
     if (row && script.current) script.current.scrollTo({ top: Math.max(0, topIn(script.current, row) - 80), behavior: "smooth" });
   };
 
-  const mustWords = ep?.words.filter((w) => w.tier === "must") ?? [];
   const niceWords = ep?.words.filter((w) => w.tier === "nice") ?? [];
   const times = ep ? spans(ep) : [];
   // How many lines each chapter's walk stops at.
@@ -2087,23 +2086,6 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
           <Readiness ep={ep} />
           <h2 className="cf-kits-h">How the lines read</h2>
           <GradeBar grades={grades} />
-          {mustWords.length > 0 && (
-            <section className="cf-ep-words">
-              <h2 className="cf-kits-h">
-                Learn before watching <span>{fmt(mustWords.length)}</span>
-              </h2>
-              <ul>
-                {mustWords.map((w) => (
-                  <WordRow key={w.word} w={w} />
-                ))}
-              </ul>
-              {ep.list && (
-                <a className="cf-btn cf-ep-list" href={`/chongfuxi?tab=cards&cards=lists&list=${encodeURIComponent(ep.list)}`}>
-                  Learn and review them as a list
-                </a>
-              )}
-            </section>
-          )}
           <FrequencyList ep={ep} />
           {ep.names.length > 0 && (
             <p className="cf-muted cf-ep-names">
