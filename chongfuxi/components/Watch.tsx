@@ -515,6 +515,86 @@ function Readiness({ ep }: { ep: Episode }) {
   );
 }
 
+type FreqStanding = "unknown" | "learning" | "known" | "name";
+const FREQ_FILTERS: Array<{ key: "all" | FreqStanding; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "unknown", label: "New" },
+  { key: "learning", label: "Learning" },
+  { key: "known", label: "Known" },
+];
+const FREQ_PAGE = 40;
+const HAN_RE = /\p{Script=Han}/u;
+
+/**
+ * Every word said in the episode, most said first (the owner asked for the
+ * Words side to list them by how often they come up): counted from the
+ * script's own words, each marked by how it stands (new, learning, known,
+ * a name), filtered by that, 40 at a time. A tap opens the word's page.
+ */
+function FrequencyList({ ep }: { ep: Episode }) {
+  const [filter, setFilter] = useState<"all" | FreqStanding>("all");
+  const [shown, setShown] = useState(FREQ_PAGE);
+  const rows = useMemo(() => {
+    const names = new Set(ep.names);
+    const info = new Map(ep.words.map((w) => [w.word, w]));
+    const counts = new Map<string, { word: string; count: number; k: FreqStanding }>();
+    for (const l of ep.lines) {
+      for (const t of l.tokens) {
+        if (!t.k || !HAN_RE.test(t.t)) continue;
+        const row = counts.get(t.t) ?? counts.set(t.t, { word: t.t, count: 0, k: names.has(t.t) ? "name" : t.k }).get(t.t)!;
+        row.count++;
+      }
+    }
+    return [...counts.values()]
+      .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, "zh"))
+      .map((r) => ({ ...r, pinyin: info.get(r.word)?.pinyin ?? null, gloss: info.get(r.word)?.gloss ?? null }));
+  }, [ep]);
+  const by = (k: "all" | FreqStanding) => (k === "all" ? rows : rows.filter((r) => r.k === k));
+  const list = by(filter);
+  return (
+    <section className="cf-ep-words cf-freq">
+      <h2 className="cf-kits-h">
+        By how often they&apos;re said <span>{fmt(rows.length)}</span>
+      </h2>
+      <div className="cf-freq-filter" role="group" aria-label="Show">
+        {FREQ_FILTERS.map((f) => (
+          <button
+            key={f.key}
+            className={filter === f.key ? "is-on" : ""}
+            aria-pressed={filter === f.key}
+            onClick={() => {
+              setFilter(f.key);
+              setShown(FREQ_PAGE);
+            }}
+          >
+            {f.label}
+            <small>{fmt(by(f.key).length)}</small>
+          </button>
+        ))}
+      </div>
+      <ol className="cf-freq-list">
+        {list.slice(0, shown).map((r) => (
+          <li key={r.word}>
+            <button className={`cf-freq-row is-${r.k}`} onClick={() => wordpage.openWordPage(r.word)}>
+              <i className="cf-freq-dot" aria-label={r.k === "unknown" ? "new" : r.k} />
+              <span className="cf-zh">{r.word}</span>
+              <span className="cf-freq-gloss">
+                {r.k === "name" ? "name" : [r.pinyin && displayPinyin(r.pinyin), r.gloss].filter(Boolean).join(" · ")}
+              </span>
+              <b className="cf-freq-n">×{fmt(r.count)}</b>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {list.length > shown && (
+        <button className="cf-link cf-freq-more" onClick={() => setShown(shown + FREQ_PAGE)}>
+          Show {fmt(Math.min(FREQ_PAGE, list.length - shown))} more of {fmt(list.length)}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function WordRow({ w }: { w: EpisodeWord }) {
   return (
     <li>
@@ -2024,6 +2104,7 @@ export function EpisodeView({ id, canWrite, onEnd }: { id: number; canWrite: boo
               )}
             </section>
           )}
+          <FrequencyList ep={ep} />
           {ep.names.length > 0 && (
             <p className="cf-muted cf-ep-names">
               Names: <span className="cf-zh">{ep.names.join("、")}</span>

@@ -15621,3 +15621,123 @@ button.cf-how-text {
   font-size: 13px;
   line-height: 1.45;
 }
+
+/* An episode's words by how often they're said: four filters, then a row a word with its count. */
+.cf-freq-filter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.cfx .cf-freq-filter button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: none;
+  color: var(--cf-ink-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.cf-freq-filter small {
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-ink-faint);
+}
+
+.cfx .cf-freq-filter button.is-on {
+  border-color: transparent;
+  background: var(--cf-accent-soft);
+  color: var(--cf-accent);
+}
+
+.cfx .cf-freq-filter button.is-on small {
+  color: inherit;
+}
+
+.cfx .cf-freq-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.cfx .cf-freq-row {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--cf-rule);
+  background: none;
+  color: var(--cf-ink);
+  text-align: left;
+  font: inherit;
+}
+
+.cf-freq-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cf-up);
+}
+
+.cf-freq-row.is-unknown .cf-freq-dot {
+  background: var(--cf-new);
+}
+
+.cf-freq-row.is-learning .cf-freq-dot {
+  background: var(--cf-accent);
+}
+
+.cf-freq-row.is-name .cf-freq-dot {
+  background: none;
+  border: 1.5px solid var(--cf-ink-faint);
+}
+
+.cf-freq-row > .cf-zh {
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cf-freq-row.is-known > .cf-zh,
+.cf-freq-row.is-name > .cf-zh {
+  font-weight: 500;
+  color: var(--cf-ink-soft);
+}
+
+.cf-freq-gloss {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--cf-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cfx .cf-freq-n {
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-ink-soft);
+}
+
+.cfx .cf-freq-more {
+  display: block;
+  margin: 10px auto 0;
+}

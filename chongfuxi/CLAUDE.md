@@ -2675,7 +2675,14 @@ YouTube chapter feature".
     server still has their parts (the plan, `chapterStep`'s retelling,
     `chongfuxi_episode_chapter`, the listening deck), unused by the app.
   - **Words**: readiness and its graph, how the lines read, the
-    must-knows and their list, the names, the other words not known.
+    must-knows and their list, then **every word by how often it's
+    said** (the owner asked for it; `FrequencyList`): counted in the
+    browser from the script's own words, most said first, each with a
+    dot for how it stands (new amber, learning blue, known green, a name
+    a ring), the reading and meaning where the episode's words have them,
+    and "×12"; All / New / Learning / Known filters with their counts, 40
+    at a time, a tap opening the word's page. Then the names, the other
+    words not known.
   - **After** (Muse's questions on the whole episode, graded as a
     reading's retelling) was a fourth tab until the owner had it taken
     out; the questions stay in the prep and Muse's material, and a
