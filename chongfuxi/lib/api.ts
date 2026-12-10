@@ -715,6 +715,12 @@ export interface ReviewResult {
   firstSeen: string[];
   /** Each lapsed word's card: what it had been set to, and when it is back. */
   lapses: Array<{ word: string; was: number | null; days: number }>;
+  /**
+   * Dictionary words tapped that aren't in the deck and had been read from
+   * their characters (支出 from 支 + 出): now to be learnt whole, with how
+   * many sentences they lock. Their characters don't lapse.
+   */
+  whole: Array<{ word: string; sentences: number }>;
   /** The sentences brought back, as written. */
   revivedSentences: string[];
   /** If a Recall card opened: days until it is due, 0 for at once. */

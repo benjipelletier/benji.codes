@@ -1424,7 +1424,9 @@ the design was silent and are still to be confirmed.
   the sentence as any unknown word does, and the editor says so with the
   word linking to its page (where it can be added). The tripped chips and
   the readings on the card follow the new split at once. A tapped compound
-  not in the deck (孩子们) passes the lapse to the deck words inside it.
+  not in the deck (孩子们) passes the lapse to the deck words inside it,
+  unless it is a dictionary word to learn whole (支出; see Unlock rules,
+  Words learnt whole): then no card lapses and its sentences lock.
 - **Forgetting a word** brings back the sentence it was shown in, if retired,
   and one other retired sentence that has it.
 - **Passing a sentence** counts an exposure for its words and moves no word's
@@ -1460,7 +1462,8 @@ the design was silent and are still to be confirmed.
   card's meter from the wait it had to the one it has now, and both
   waits, every row on the same columns as the sentence's so the bars
   compare (the owner asked to see how the tapped words moved; they were
-  two "lapsed, 2d" chips). **Drawn at once** (`pendingReceipt`): the
+  two "lapsed, 2d" chips); a word learnt whole has no bar, just what it
+  locks (see Unlock rules). **Drawn at once** (`pendingReceipt`): the
   moment an answer is given, the receipt shows from the card's own
   `intervals` ("→ 1d") with the tapped words "lapsing…", and the server's
   replaces it when it comes (only its own: a later answer's is left
@@ -1829,8 +1832,29 @@ aspect, function words, common complements: 这个, 不是, 看完), a number
 change: a blanket rule would have locked about 6,900, mostly 这个/一个/不是;
 this one about 2,000 at most (a rough segmentation), on words like 争吵,
 外套, 合同, 行李. Relocked sentences' cards are suspended, as for any
-relock, and come back when the word is learned. `recomputeUnlocks` runs after an import or a name change, never
-after an answer.
+relock, and come back when the word is learned. `recomputeUnlocks` runs after an import or a name change, and
+after an answer only for a word learnt whole (below), on its sentences alone (`only`).
+
+**Words learnt whole** (December 2026; the owner tapped 支出 in a forgotten
+sentence and saw 支 and 出 lapse: "I don't know that so the sentence
+shouldn't show up … look at the characters that got affected"). 支出 was
+readable because 出 is in `SEE_THROUGH`, and the tap then went to its
+characters as 孩子们's goes to 孩子. Now a tapped word that isn't in the deck
+or a name, and that `learnWhole` accepts (a CC-CEDICT headword of two or
+more characters, holding no deck word of two or more characters at either
+end, so 孩子们 still lapses 孩子, and not made only of `SEE_THROUGH`
+characters and numerals, so a stray tap on 这个 or 出来 can't lock thousands
+of sentences), is kept in `chongfuxi_whole_word` (`wholewords.ts`, made on
+first use; the word, the answer that marked it, the sentence) and passed to
+every `makeUnlock` as `whole`: it must be known itself, see-through or not.
+No card lapses for it; the answer locks the sentences holding it
+(`lockFor`, its sentence too, its card suspended as for any relock), and the
+receipt has a row for it, "not in your deck · locks 14 sentences", under
+the lapsed words'. Undo drops the marks that answer made and opens the
+sentences again (`unmarkFor`). Adding the word to the deck unlocks them as
+for any blocker. Tested on a local Postgres (`learnWhole`'s cases, the lock,
+a full recompute keeping it, Undo, learning the word) and the receipt in the
+browser at 360px.
 
 ## Storage
 

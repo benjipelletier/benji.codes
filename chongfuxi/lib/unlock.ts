@@ -33,6 +33,23 @@ export function seeThrough(word: string, known: ReadonlySet<string>): boolean {
   return false;
 }
 
+/**
+ * Whether a tapped word that isn't in the deck is vocabulary to learn whole
+ * (支出, read from 支 + 出 only because 出 is in SEE_THROUGH) rather than a
+ * known word with something added (孩子们: the tap is about 孩子). It must
+ * be a dictionary word of two or more characters, hold no deck word of two
+ * or more characters at either end, and not be made of SEE_THROUGH
+ * characters and numerals alone (这个, 不是, 出来), which a tap mustn't lock
+ * thousands of sentences over.
+ */
+export function learnWhole(word: string, deck: ReadonlySet<string>, headwords: ReadonlySet<string>): boolean {
+  const c = [...word];
+  if (c.length < 2 || deck.has(word) || !headwords.has(word)) return false;
+  if (c.every((x) => SEE_THROUGH.has(x) || NUMERAL.test(x))) return false;
+  for (let k = 2; k < c.length; k++) if (deck.has(c.slice(0, k).join("")) || deck.has(c.slice(c.length - k).join(""))) return false;
+  return true;
+}
+
 export interface Unlock {
   /** The words to learn before this sentence can be read; empty when it can. */
   blockersOf(words: string[]): string[];
@@ -44,10 +61,18 @@ export interface Unlock {
  *                  word may be broken into when deciding whom to blame
  * @param headwords the dictionary's headwords: one of two or more characters
  *                  that isn't see-through must be known itself
+ * @param whole     words the owner has shown aren't readable from their parts
+ *                  (tapped in a forgotten sentence, 支出): see-through or not,
+ *                  they must be known themselves
  */
-export function makeUnlock(known: ReadonlySet<string>, universe: ReadonlySet<string>, headwords: ReadonlySet<string> = new Set()): Unlock {
+export function makeUnlock(
+  known: ReadonlySet<string>,
+  universe: ReadonlySet<string>,
+  headwords: ReadonlySet<string> = new Set(),
+  whole: ReadonlySet<string> = new Set(),
+): Unlock {
   /** Vocabulary of its own: not read by its parts, and blamed whole. */
-  const opaque = (t: string) => [...t].length > 1 && headwords.has(t) && !seeThrough(t, known);
+  const opaque = (t: string) => [...t].length > 1 && (whole.has(t) || (headwords.has(t) && !seeThrough(t, known)));
   const readableMemo = new Map<string, boolean>();
   const readable = (t: string): boolean => {
     if (known.has(t)) return true;

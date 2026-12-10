@@ -17,6 +17,7 @@ import { makeUnlock } from "@chongfuxi/lib/unlock";
 import { ingestSentences } from "./corpus";
 import type { Sql } from "./db";
 import { loadHeadwords } from "./headwords";
+import { loadWholeWords } from "./wholewords";
 import { EFFORT, MODEL } from "./lookup";
 import { wordStanding } from "./suspended";
 
@@ -102,7 +103,7 @@ export async function writeSentences(sql: Sql, owner: string, dict: Dict, word: 
 
   // Readable now: split as an import splits it, every word known (or made of known words).
   const universe = new Set(standing.map((w) => w.word));
-  const unlock = makeUnlock(known, universe, loadHeadwords());
+  const unlock = makeUnlock(known, universe, loadHeadwords(), await loadWholeWords(sql, owner));
   const vocab = dict.headwords(SPLIT_MAX);
   for (const w of universe) if ([...w].length <= SPLIT_MAX) vocab.add(w);
   vocab.add(word);

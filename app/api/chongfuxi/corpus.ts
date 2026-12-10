@@ -21,6 +21,7 @@ import { wordsByPinyin } from "@chongfuxi/lib/pinyin";
 import { segmentByDictionary } from "@chongfuxi/lib/segment";
 import { makeUnlock } from "@chongfuxi/lib/unlock";
 import { loadHeadwords } from "./headwords";
+import { loadWholeWords } from "./wholewords";
 import { orderStoredDefs } from "./defs";
 import { reconcileLongku } from "./longku";
 import { SPOTIFY_LIST, songListOf } from "./spotify";
@@ -207,20 +208,26 @@ export interface UnlockResult {
  *
  * @param by  the words that just became known, so a sentence can remember
  *            which of them unlocked it
+ * @param only just these sentences (a word marked to be read whole); the
+ *            counts returned then cover only them
  */
-export async function recomputeUnlocks(sql: Sql, owner: string, by: string[] = [], at = Date.now()): Promise<UnlockResult> {
+export async function recomputeUnlocks(sql: Sql, owner: string, by: string[] = [], at = Date.now(), only?: number[]): Promise<UnlockResult> {
   const words = await wordStanding(sql, owner);
   const universe = new Set(words.map((w) => w.word));
   const known = new Set(words.filter((w) => w.known).map((w) => w.word));
-  const unlock = makeUnlock(known, universe, loadHeadwords());
+  const unlock = makeUnlock(known, universe, loadHeadwords(), await loadWholeWords(sql, owner));
   const fresh = new Set(by);
+  // Only these sentences (`only`), or all of them.
+  const some = only ?? null;
 
   const sentences = (await sql`
-    select id::int as id, blockers, pleco from chongfuxi_sentence where owner_email = ${owner}
+    select id::int as id, blockers, pleco from chongfuxi_sentence
+    where owner_email = ${owner} and (${some}::bigint[] is null or id = any(${some}::bigint[]))
   `) as unknown as Array<{ id: number; blockers: string[] | null; pleco: PlecoSeed | null }>;
   const tokens = (await sql`
     select sentence_id::int as id, array_agg(word order by pos) as words
-    from chongfuxi_token where owner_email = ${owner}
+    from chongfuxi_token
+    where owner_email = ${owner} and (${some}::bigint[] is null or sentence_id = any(${some}::bigint[]))
     group by sentence_id
   `) as unknown as Array<{ id: number; words: string[] }>;
   const wordsOf = new Map(tokens.map((t) => [t.id, t.words]));
@@ -316,7 +323,7 @@ export async function ingest(
     ...deck.map((w) => w.w).filter((w) => !suspended.has(w)),
   ]);
   const universeAfter = new Set([...existing.map((w) => w.word), ...words.map((w) => w.w)]);
-  const unlock = makeUnlock(knownAfter, universeAfter, loadHeadwords());
+  const unlock = makeUnlock(knownAfter, universeAfter, loadHeadwords(), await loadWholeWords(sql, owner));
   let readable = 0;
   let oneAway = 0;
   let unlocked = 0;
@@ -556,7 +563,7 @@ export async function ingestSentences(
   `) as unknown as Array<{ key: string }>;
   const existing = new Set(had.map((h) => h.key));
   const universe = new Set(wordRows.map((w) => w.word));
-  const unlock = makeUnlock(new Set(wordRows.filter((w) => w.known).map((w) => w.word)), universe, loadHeadwords());
+  const unlock = makeUnlock(new Set(wordRows.filter((w) => w.known).map((w) => w.word)), universe, loadHeadwords(), await loadWholeWords(sql, owner));
 
   const vocab = dict.headwords(SPLIT_MAX);
   for (const w of universe) if ([...w].length <= SPLIT_MAX) vocab.add(w);

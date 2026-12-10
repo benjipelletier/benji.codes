@@ -78,8 +78,13 @@ interface Receipt {
   was: number | null;
   days: number | null;
   chips: Chip[];
-  /** The words tapped on a forgotten sentence, each with its Read card's wait before and now (null until the server says). */
-  words: Array<{ word: string; was: number | null; days: number | null }>;
+  /**
+   * The words tapped on a forgotten sentence, each with its Read card's wait
+   * before and now (null until the server says); or, for a dictionary word
+   * not in the deck that had been read from its characters (支出), `locks`:
+   * the sentences it now locks, its characters left alone.
+   */
+  words: Array<{ word: string; was: number | null; days: number | null; locks?: number }>;
   /** Drawn at once from the card's own intervals, before the server has answered (or while answers wait to be sent). */
   pending?: boolean;
 }
@@ -127,8 +132,14 @@ function receiptOf(card: SessionCard, grade: Grade, r: ReviewResult, id: string,
     const { now, need } = r.cleanReads;
     chips.push({ n: "●".repeat(Math.min(now, need)) + "○".repeat(Math.max(0, need - now)), label: r.retired ? "retired" : "clean reads", tone: "sentence" });
   }
-  // Each lapsed word has a row of its own with its bar (ReceiptStrip); only those past WORD_ROWS are a chip.
-  if (r.lapses.length > WORD_ROWS) chips.push({ n: `+${r.lapses.length - WORD_ROWS}`, label: "more lapsed", tone: "down" });
+  // Each lapsed word has a row of its own with its bar (ReceiptStrip), then
+  // each word to learn whole; only those past WORD_ROWS are a chip.
+  const whole = r.whole ?? [];
+  const rows = [
+    ...r.lapses.map((l) => ({ word: l.word, was: l.was, days: l.days })),
+    ...whole.map((w) => ({ word: w.word, was: null, days: null, locks: w.sentences })),
+  ];
+  if (rows.length > WORD_ROWS) chips.push({ n: `+${rows.length - WORD_ROWS}`, label: "more tapped", tone: "down" });
   if (!card.word && r.exposed.length) chips.push({ n: String(r.exposed.length), label: r.exposed.length === 1 ? "word read" : "words read" });
   if (r.firstSeen.length) chips.push({ n: card.word ? "1st" : String(r.firstSeen.length), label: card.word ? "time in a sentence" : "first in context", tone: "new" });
   if (r.revived) chips.push({ n: `+${r.revived}`, label: r.revived === 1 ? "sentence back" : "sentences back", tone: "sentence" });
@@ -141,7 +152,7 @@ function receiptOf(card: SessionCard, grade: Grade, r: ReviewResult, id: string,
     was: r.was,
     days: r.retired ? null : r.days,
     chips,
-    words: r.lapses.slice(0, WORD_ROWS).map((l) => ({ word: l.word, was: l.was, days: l.days })),
+    words: rows.slice(0, WORD_ROWS),
   };
 }
 
@@ -158,6 +169,16 @@ const onMeter = (days: number | null) => (days === null ? 0 : Math.min(1, Math.l
 /** A tapped word's row under a sentence's receipt: the word, its Read card's bar, and its wait before and now. */
 function ReceiptWord({ w, pending }: { w: Receipt["words"][number]; pending?: boolean }) {
   const known = w.days !== null;
+  if (w.locks !== undefined) {
+    return (
+      <li className="cf-receipt-word is-whole">
+        <b className="cf-zh">{w.word}</b>
+        <span className="cf-receipt-whole">
+          not in your deck · locks {fmt(w.locks)} {w.locks === 1 ? "sentence" : "sentences"}
+        </span>
+      </li>
+    );
+  }
   return (
     <li className="cf-receipt-word">
       <b className="cf-zh">{w.word}</b>

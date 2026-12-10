@@ -15561,3 +15561,13 @@ button.cf-how-text {
 .cf-receipt.is-pending .cf-receipt-span {
   color: var(--cf-ink-faint);
 }
+
+/* A tapped dictionary word not in the deck (支出): no bar, since no card moved; what it locks instead. */
+.cf-receipt-whole {
+  grid-column: 3 / -1;
+  font-size: 13px;
+  color: var(--cf-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

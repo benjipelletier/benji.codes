@@ -9,6 +9,8 @@
 import { SUSPENDED_WORD, ensureSuspendedSentences } from "./suspended";
 import type { Sql } from "./db";
 import { dictEntry, loadHeadwords } from "./headwords";
+import { ensureWholeWords, lockFor, unmarkFor } from "./wholewords";
+import { learnWhole } from "@chongfuxi/lib/unlock";
 import type {
   DailyKind,
   DailyMax,
@@ -912,6 +914,7 @@ const NOTHING: ReviewResult = {
   exposed: [],
   firstSeen: [],
   lapses: [],
+  whole: [],
   revivedSentences: [],
   recallIn: null,
 };
@@ -968,6 +971,7 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
     produce?: boolean;
     revived?: number[];
     lapsed?: string[];
+    whole?: string[];
     cutoff?: number;
     /** What taking the answer back needs: every card it moved, as it was, and the words it counted as read. */
     prior?: unknown;
@@ -979,6 +983,8 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
   let retired = false;
   const revive = new Set<number>();
   const lapses: Array<{ word: string; card: CardRow; after: Schedule }> = [];
+  /** Tapped words to be learnt whole from now on (see wholewords.ts). */
+  let whole: string[] = [];
   // For the receipt.
   let cleanReads: ReviewResult["cleanReads"] = null;
   let recallIn: number | null = null;
@@ -1004,12 +1010,22 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
 
     if (tapped.length) {
       // The words that lapse: the tapped ones that are in the deck, or the
-      // deck words a tapped compound is made of.
-      const deck = (await sql`
-        select word from chongfuxi_word
-        where owner_email = ${owner} and status = 'deck' and word = any(${piecesOf(tapped)}::text[])
-      `) as unknown as Array<{ word: string }>;
-      const targets = lapseTargets(tapped, new Set(deck.map((d) => d.word)));
+      // deck words a tapped compound is made of (孩子们 → 孩子). Except a
+      // compound that is a dictionary word of its own (支出): the tap says
+      // that word isn't known, not its characters, so it is marked to be
+      // learnt whole and locks its sentences instead.
+      const rows = (await sql`
+        select word, status from chongfuxi_word
+        where owner_email = ${owner} and status in ('deck', 'name') and word = any(${piecesOf(tapped)}::text[])
+      `) as unknown as Array<{ word: string; status: string }>;
+      const deck = new Set(rows.filter((d) => d.status === "deck").map((d) => d.word));
+      const named = new Set(rows.map((d) => d.word));
+      const headwords = loadHeadwords();
+      whole = tapped.filter((w) => !named.has(w) && learnWhole(w, deck, headwords));
+      const targets = lapseTargets(
+        tapped.filter((w) => !whole.includes(w)),
+        deck,
+      );
       const cards = targets.length
         ? ((await sql.query(
             `select ${CARD_COLUMNS} from chongfuxi_card c
@@ -1104,6 +1120,15 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
     `);
   }
   if (lapses.length) effects.lapsed = lapses.map((l) => l.word);
+  if (whole.length) {
+    effects.whole = whole;
+    await ensureWholeWords(sql);
+    statements.push(sql`
+      insert into chongfuxi_whole_word (owner_email, word, review_id, sentence_id, at)
+      select ${owner}, w, ${input.id}, ${card.sentence_id}, ${ts(at)}::timestamptz from unnest(${whole}::text[]) w
+      on conflict do nothing
+    `);
+  }
   if (exposed.length) effects.exposed = exposed;
   // Every card this answer moves, as it stands now, so the answer can be taken back.
   const touched = [card.id, ...lapses.map((l) => l.card.id), ...revive];
@@ -1203,6 +1228,8 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
     : [];
 
   await sql.transaction(statements);
+  // Their sentences lock now (this one too), as for any word not known.
+  const locked = await lockFor(sql, owner, whole, at);
 
   return {
     duplicate: false,
@@ -1222,6 +1249,7 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
       was: waitOf(scheduleOf(l.card)),
       days: Math.max(1, Math.round((l.after.due - at) / DAY_MS)),
     })),
+    whole: locked,
     revivedSentences: back.map((b) => b.zh),
     recallIn,
   };
@@ -1272,7 +1300,7 @@ export async function undoReview(sql: Sql, owner: string, id: string): Promise<{
     kind: CardKind;
     word: string | null;
     meaning_id: number | null;
-    effects: { produce?: boolean; prior?: unknown; exposed?: string[] };
+    effects: { produce?: boolean; prior?: unknown; exposed?: string[]; whole?: string[] };
     superseded: boolean;
   }>;
   const r = found[0];
@@ -1310,6 +1338,8 @@ export async function undoReview(sql: Sql, owner: string, id: string): Promise<{
   }
   statements.push(sql`delete from chongfuxi_review where owner_email = ${owner} and (id = ${id} or parent = ${id})`);
   await sql.transaction(statements);
+  // Words it marked to be learnt whole go back to being read from their parts.
+  if (r.effects.whole?.length) await unmarkFor(sql, owner, id);
   return { cardId: r.card_id };
 }
 
