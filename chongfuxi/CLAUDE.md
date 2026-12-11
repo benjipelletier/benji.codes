@@ -2192,27 +2192,54 @@ throughout: titles, blurbs and covers are other people's.
   listed (`relevel`), so a page always shows them as of now; `first_known`
   keeps the first. Bands (`CATALOG_BANDS`): easy 92%+, with prep 85%+,
   stretch 75%+, hard below.
-- **The page**: Browse / Want to read / Not for me; a search over title,
-  author, tags, genre and pitch (server side), with "Search 晋江 for …"
+- **The page**: Browse / Explore / Want / Not for me; a search over title,
+  author, tags, genre and pitch (server side), with "Titles on 晋江: …"
   when it holds Chinese, which asks 晋江's title search (`search.php`,
-  GB18030 query) and puts what it finds in the index (`searchJj`); the
+  GB18030 query) and puts what it finds in the index (`searchJj`), and
+  "Explore by it ›", which explores 晋江 by the word; the
   bands as chips with their counts (All, Easy, Prep, Stretch, Hard, Not
   yet); Easiest / Popular / Newest; then rows of 30, more as the foot
   comes into view: the cover (hotlinked, no referrer; else the title's
   first character on the band's colour), title, author, genre, 完结 or
   连载, chapters, the pitch, and the share known in its band's colour with
   the new words under it.
+- **Explore** (the owner: "a way to explore the website from the app,
+  just searching by title is only good if I alr know what I'm looking
+  for"; `Explore` in Catalog.tsx, `exploreJj` in catalog.ts,
+  `exploreLibrary` in jjwxc.ts): 晋江's library asked live, as its own
+  作品库 page filters it (`bookbase.php`): Pairing (言情, 纯爱, 百合, 无CP,
+  多元), Era, Type, Status (完结 / 连载) and Order (积分, 收藏数, 完结高分,
+  最新发表, 最近更新, 随机), each a button opening a sheet of its values
+  in Chinese with English beside them (`JJ_FACETS`, `JJ_SORTS` in
+  `lib/api.ts`, each value that page's parameter number; anything else is
+  read as Any), and one word (`searchkeywords`, GB18030), which 晋江
+  matches against titles, authors, characters, pitches and tags, so tags
+  work as genres (美食 finds food novels): typed, or tapped from a row of
+  tags (`JJ_TAGS`, twelve, then "18 more"). Only one word: two (美食,校园)
+  came back as a list matching neither, so only the first is sent. 100
+  novels a page, the next as the foot comes into view, with "About 7,500
+  novels" from the last page it links to (`m_p`). Each page's novels go
+  into the index on the way (`indexNovels`, a level or mark kept) and come
+  back in 晋江's order, levelled now where they have been, the rest
+  levelled as they scroll into view as in Browse (`useLevelling`); those
+  marked Not for me are left out and counted. A book's tags in its sheet
+  explore by that tag. In the address: `cview=explore`, `jxx`, `jsd`,
+  `jlx`, `jfin`, `jkw`, `jsort`. The page's rows are parsed by the same
+  `parseLibrary`, after its `cytable` (a grid of covers comes first),
+  reading the pitch and tags from the link's `title` ("简介：…&#10;标签：…")
+  where the library's are in `rel`.
 - **A book's sheet**: cover and facts; the share known on a bar marked at
   75, 85 and 92%, with the sample's words and how many are new (and the
   first level when it has moved); Read on 晋江 (the mobile reader,
   `m.jjwxc.net/book2/<id>`), ♡ Want to read, Not for me (or Bring back);
-  the pitch, the blurb (four lines, More), tags, the characters counted as
+  the pitch, the blurb (four lines, More), tags (each exploring 晋江 by it), the characters counted as
   known, and the new words of the sample, most said first, each opening
   its word page.
 - **Routes**: `catalog` (owner): GET `?q&band&source&status&sort&offset`
   a page (`CatalogPage`: items, counts by band, sources, the last crawl),
   `?id=` one; POST `{ id, status }`, `{ level }`, `{ search }`,
-  `{ crawl }`. Muse's `agent/catalog` (same token) hands in items from
+  `{ crawl }`, `{ explore: { xx, sd, lx, isfinish, keywords, sort, page } }`
+  (`ExplorePage`: items, page, pages, more, hidden). Muse's `agent/catalog` (same token) hands in items from
   other sources with their sample text or link (up to 25 at once; 晋江
   novels are refused, they come in by themselves), marks `{ done: [url] }`,
   DELETE `{ urls }`; GET gives its brief and the items the owner wants.
@@ -2227,8 +2254,12 @@ throughout: titles, blurbs and covers are other people's.
   page indexed and levelled, the cursor, paging, bands, search, levelling
   on demand, levels rising as words are learnt and the cache following,
   marks, re-indexing keeping levels and marks, 晋江's search, Muse's
-  hand-in and removal) and in the browser at 360px, light and dark, with
-  the replies stubbed. The covers' hosts weren't reachable from the
+  hand-in and removal; `pgt/explore3.mts`: a filtered page indexed whole,
+  the filters holding, paging, levels and marks kept, Not for me left out,
+  bad values read as Any, a word with no match) and in the browser at
+  360px, light and dark, with the replies stubbed (Explore: the sheets,
+  a tag, the address surviving a reload, the next page at the foot, a
+  book's tag, Clear all). The covers' hosts weren't reachable from the
   session, so the fallback covers were what it saw.
 - Next: the suggestion engine (from what is wanted, read and how it went),
   more sources through Muse (YouTube, shows), and processing a whole book

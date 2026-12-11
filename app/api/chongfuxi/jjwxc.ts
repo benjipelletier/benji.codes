@@ -2,8 +2,11 @@
 // novel by score, 50 a page, 200 pages), its title search, a novel's details
 // from the app's JSON API, and a chapter's text. The pages are GB18030; the
 // API is UTF-8 JSON. Parsing is kept apart from fetching so it can be tested on
-// saved pages (scripts/check-jjwxc.ts). Requests are spaced out by the callers:
-// a few hundred a night, never the whole site at once.
+// saved pages. Requests are spaced out by the callers:
+// a few hundred a night, never the whole site at once. Exploring asks for one
+// page of the filtered library (bookbase.php) as the owner scrolls.
+
+import { JJ_FACETS, JJ_SORTS, type ExploreQuery, type JjFacet } from "@chongfuxi/lib/api";
 
 export const JJ_SOURCE = "晋江文学城";
 const WWW = "https://www.jjwxc.net";
@@ -111,16 +114,22 @@ export function namesIn(s: string): string[] {
 /** The library's and the rankings' rows (作品库, 排行榜): one per novel. */
 export function parseLibrary(html: string): JjListed[] {
   const out: JjListed[] = [];
-  for (const row of html.split(/<tr\b/i).slice(1)) {
-    const book = row.match(/href="onebook\.php\?novelid=(\d+)"[^>]*?rel="([\s\S]*?)"[^>]*class="tooltip">([^<]+)<\/a>/);
+  // The filtered library (bookbase.php) has a grid of covers above its table: only the table's rows.
+  const at = html.indexOf('class="cytable"');
+  for (const row of (at >= 0 ? html.slice(at) : html).split(/<tr\b/i).slice(1)) {
+    // The book's link carries its pitch and tags: in rel (the library, rankings), or in
+    // title (the filtered library: "简介：pitch&#10;标签：tags").
+    const book =
+      row.match(/href="onebook\.php\?novelid=(\d+)"[^>]*?rel="([\s\S]*?)"[^>]*class="tooltip">([^<]+)<\/a>/) ??
+      row.match(/href="onebook\.php\?novelid=(\d+)"[^>]*?title="(简介[\s\S]*?)"[^>]*>([^<]+)<\/a>/);
     if (!book) continue;
     const novelId = Number(book[1]);
     if (out.some((x) => x.novelId === novelId)) continue;
     const author = row.match(/oneauthor\.php\?authorid=\d+"[^>]*>([^<]+)<\/a>/)?.[1]?.trim() ?? null;
     // rel: the library's is "pitch<br />标签：tags"; a ranking's is the whole blurb.
-    const rel = htmlText(book[2]);
+    const rel = htmlText(decodeEntities(book[2]));
     const tagLine = rel.match(/标签：(.*)$/m)?.[1] ?? null;
-    const pitch = rel.split("\n").find((l) => !l.startsWith("标签：")) ?? null;
+    const pitch = rel.split("\n").find((l) => !l.startsWith("标签："))?.replace(/^简介：/, "").trim() || null;
     const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => htmlText(m[1]));
     const genre = cells.find((c) => /^[^\s]+-[^\s]+-/.test(c)) ?? null;
     const state = cells.find((c) => c === "完结" || c === "连载" || c === "连载中" || c === "暂停");
@@ -260,6 +269,30 @@ const GBK = (() => {
 export async function fetchLibrary(page: number): Promise<JjListed[]> {
   return parseLibrary(await gbk(await get(`${WWW}/bookbase_slave.php?t=0&booktype=&opt=&orderstr=2&endstr=&page=${page}`)));
 }
+/** The library filtered as 晋江's own 作品库 page filters it (bookbase.php), 100 novels a page. */
+export const EXPLORE_PER_PAGE = 100;
+
+/** The query's address on 晋江, every facet checked against those it offers. */
+export function exploreUrl(q: ExploreQuery): string {
+  const pick = (f: JjFacet) => ((JJ_FACETS[f].values as ReadonlyArray<readonly [string, string, string]>).some(([v]) => v === q[f]) ? q[f]! : "0");
+  const sort = JJ_SORTS.some(([v]) => v === q.sort) ? q.sort! : "2";
+  const page = Math.max(1, Math.min(Math.floor(Number(q.page) || 1), 1000));
+  // One word: two (美食,校园) come back as neither, a list of unrelated books.
+  const kw = (q.keywords ?? "").trim().split(/[\s,，、]+/)[0].slice(0, 30);
+  return (
+    `${WWW}/bookbase.php?fw=0&yc=0&xx=${pick("xx")}&mainview=0&sd=${pick("sd")}&lx=${pick("lx")}&bq=-1` +
+    `&sortType=${sort}&isfinish=${pick("isfinish")}&collectiontypes=ors&searchkeywords=${gbkQuery(kw)}&page=${page}`
+  );
+}
+/** The last page a filtered library page links to (its m_p), or null. */
+export const lastPageOf = (html: string): number | null => num(html.match(/[?&]m_p=(\d+)/)?.[1]);
+
+/** A page of the library, filtered and ordered as asked, and how many pages there are. */
+export async function exploreLibrary(q: ExploreQuery): Promise<{ novels: JjListed[]; pages: number | null }> {
+  const html = await gbk(await get(exploreUrl(q)));
+  return { novels: parseLibrary(html), pages: lastPageOf(html) };
+}
+
 /** Novels whose title has the words. */
 export async function searchTitles(q: string, page = 1): Promise<JjListed[]> {
   return parseSearch(await gbk(await get(`${WWW}/search.php?kw=${gbkQuery(q)}&t=1&p=${page}`)));

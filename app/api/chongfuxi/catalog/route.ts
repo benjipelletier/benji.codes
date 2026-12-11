@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { CatalogBand, CatalogQuery, CatalogSort, CatalogStatus } from "@chongfuxi/lib/api";
+import type { CatalogBand, CatalogQuery, CatalogSort, CatalogStatus, ExploreQuery } from "@chongfuxi/lib/api";
 import { AgentError } from "../agent";
-import { CATALOG_BANDS, LEVEL_AT_ONCE, catalogDetail, crawlCatalog, levelItems, listCatalog, markCatalog, searchJj } from "../catalog";
+import { CATALOG_BANDS, LEVEL_AT_ONCE, catalogDetail, crawlCatalog, exploreJj, levelItems, listCatalog, markCatalog, searchJj } from "../catalog";
 import { loadDict } from "../dictfile";
 import { ownerOnly } from "../guard";
 import { bad, body } from "../params";
@@ -23,6 +23,8 @@ const STATUSES: Array<CatalogStatus | "open"> = ["open", "new", "want", "hidden"
  *      { level: [ids] }: level up to LEVEL_AT_ONCE items not levelled yet (scrolled to).
  *      { search: "q" }: 晋江's title search, its results put in the index.
  *      { crawl: true }: a short crawl now (what the nightly one does, smaller).
+ *      { explore: { xx, sd, lx, isfinish, keywords, sort, page } }: a page of 晋江's
+ *        library filtered live, its novels put in the index (ExplorePage).
  */
 export async function GET(req: NextRequest) {
   const gate = await ownerOnly();
@@ -50,13 +52,27 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const gate = await ownerOnly();
   if ("refused" in gate) return gate.refused;
-  const b = await body<{ id?: number; status?: unknown; level?: unknown; search?: unknown; crawl?: unknown }>(req);
+  const b = await body<{ id?: number; status?: unknown; level?: unknown; search?: unknown; crawl?: unknown; explore?: unknown }>(req);
   if (!b) return bad("give a body");
   try {
     if (Array.isArray(b.level)) {
       const ids = b.level.map(Number).filter((x) => Number.isInteger(x) && x > 0);
       if (!ids.length || ids.length > LEVEL_AT_ONCE) return bad(`level 1 to ${LEVEL_AT_ONCE} items`);
       return NextResponse.json({ items: await levelItems(gate.sql, gate.owner, loadDict(), ids) });
+    }
+    if (b.explore && typeof b.explore === "object") {
+      const e = b.explore as Record<string, unknown>;
+      const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : undefined);
+      const q: ExploreQuery = {
+        xx: str(e.xx),
+        sd: str(e.sd),
+        lx: str(e.lx),
+        isfinish: str(e.isfinish),
+        keywords: str(e.keywords),
+        sort: str(e.sort),
+        page: Number(e.page) || 1,
+      };
+      return NextResponse.json(await exploreJj(gate.sql, gate.owner, loadDict(), q));
     }
     if (typeof b.search === "string") return NextResponse.json(await searchJj(gate.sql, gate.owner, b.search));
     if (b.crawl === true) {

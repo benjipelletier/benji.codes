@@ -16,15 +16,19 @@
 // worked out again against the deck for the items on screen and, nightly, for
 // the rest, so items get easier as words are learnt.
 //
+// Exploring asks 晋江's filtered library live (pairing, era, type, finished,
+// a tag word, its orders, random too) for the owner to browse what they
+// don't know to search for; each page's novels join the index on the way.
+//
 // Owner only, like the episodes: titles, blurbs and covers are other people's.
 
-import type { CatalogBand, CatalogDetail, CatalogItem, CatalogKind, CatalogPage, CatalogQuery, CatalogSort, CatalogStatus } from "@chongfuxi/lib/api";
+import type { CatalogBand, CatalogDetail, CatalogItem, CatalogKind, CatalogPage, CatalogQuery, CatalogSort, CatalogStatus, ExplorePage, ExploreQuery } from "@chongfuxi/lib/api";
 import type { Dict } from "@chongfuxi/lib/dict";
 import type { Sql } from "./db";
 import { AgentError } from "./agent";
 import { wordReader } from "./analyse";
 import { FetchError } from "./fetchtext";
-import { JJ_SOURCE, LIBRARY_PAGES, JjError, fetchChapter, fetchInfo, fetchLibrary, novelIdOf, novelUrl, readUrl, searchTitles, type JjListed } from "./jjwxc";
+import { JJ_SOURCE, LIBRARY_PAGES, EXPLORE_PER_PAGE, JjError, exploreLibrary, fetchChapter, fetchInfo, fetchLibrary, novelIdOf, novelUrl, readUrl, searchTitles, type JjListed } from "./jjwxc";
 import { fetchSource } from "./reading";
 import { wordLooks } from "./review";
 
@@ -479,6 +483,51 @@ export async function levelItems(sql: Sql, owner: string, dict: Dict, ids: numbe
     Row & { levelled: boolean }
   >;
   return after.map((r) => itemOf({ ...r, bag: r.levelled ? {} : null }));
+}
+
+/**
+ * A page of 晋江's library as filtered and ordered, live: its novels put in
+ * the index (a mark or level kept) and given back in 晋江's order, levelled
+ * now where they have been, the rest to be levelled as they are scrolled to.
+ * Those marked Not for me are left out. Owner only.
+ */
+export async function exploreJj(sql: Sql, owner: string, dict: Dict, q: ExploreQuery): Promise<ExplorePage> {
+  await ensureCatalog(sql);
+  const page = Math.max(1, Math.min(Math.floor(Number(q.page) || 1), 1000));
+  let got: Awaited<ReturnType<typeof exploreLibrary>>;
+  try {
+    got = await exploreLibrary({ ...q, page });
+  } catch (e) {
+    if (e instanceof JjError) throw new AgentError(e.message);
+    throw e;
+  }
+  await indexNovels(sql, owner, got.novels);
+  const urls = got.novels.map((n) => novelUrl(n.novelId));
+  const rows = urls.length
+    ? ((await sql.query(`select ${COLUMNS} from chongfuxi_catalog where owner_email = $1 and url = any($2::text[])`, [owner, urls])) as unknown as Array<
+        Row & { levelled: boolean }
+      >)
+    : [];
+  const byUrl = new Map(rows.map((r) => [r.url, r]));
+  const shown = urls.map((u) => byUrl.get(u)).filter((r): r is Row & { levelled: boolean } => !!r && r.status !== "hidden");
+  const levelled = shown.filter((r) => r.levelled).map((r) => Number(r.id));
+  if (levelled.length) {
+    const now = await relevel(sql, owner, await wordReader(sql, owner, dict), levelled);
+    for (const r of shown) {
+      const l = now.get(Number(r.id));
+      if (l) {
+        r.known = l.known;
+        r.new_words = l.newWords;
+      }
+    }
+  }
+  return {
+    items: shown.map((r) => itemOf({ ...r, bag: r.levelled ? {} : null })),
+    page,
+    pages: got.pages,
+    more: got.pages ? page < got.pages : got.novels.length >= EXPLORE_PER_PAGE,
+    hidden: rows.filter((r) => r.status === "hidden").length,
+  };
 }
 
 /** 晋江's title search, its results put in the index (to be levelled as they are scrolled to). Owner only. */

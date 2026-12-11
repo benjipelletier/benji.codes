@@ -1930,6 +1930,55 @@ export interface CatalogPage {
   crawl: { at: number; report: { pages: number; indexed: number; levelled: number; failed: number; relevelled: number; errors: string[] } } | null;
 }
 
+/**
+ * Exploring 晋江's library as its own 作品库 page filters it (bookbase.php):
+ * each facet's values are that page's parameter numbers.
+ */
+export const JJ_FACETS = {
+  xx: { label: "Pairing", values: [["1", "言情", "Romance"], ["2", "纯爱", "BL"], ["3", "百合", "GL"], ["5", "无CP", "No romance"], ["6", "多元", "Mixed"]] },
+  sd: { label: "Era", values: [["1", "近代现代", "Modern"], ["2", "古色古香", "Ancient"], ["4", "架空历史", "Alt history"], ["5", "幻想未来", "Future"]] },
+  lx: {
+    label: "Type",
+    values: [
+      ["1", "爱情", "Love"], ["16", "剧情", "Drama"], ["10", "悬疑", "Mystery"], ["9", "惊悚", "Thriller"], ["3", "奇幻", "Fantasy"],
+      ["4", "仙侠", "Xianxia"], ["2", "武侠", "Wuxia"], ["7", "科幻", "Sci-fi"], ["5", "游戏", "Games"], ["6", "传奇", "Legend"],
+      ["17", "轻小说", "Light novel"], ["8", "童话", "Fairy tale"],
+    ],
+  },
+  isfinish: { label: "Status", values: [["2", "完结", "Finished"], ["1", "连载", "Ongoing"]] },
+} as const satisfies Record<string, { label: string; values: ReadonlyArray<readonly [string, string, string]> }>;
+export type JjFacet = keyof typeof JJ_FACETS;
+/** Its orders. */
+export const JJ_SORTS = [
+  ["2", "积分", "Top score"], ["4", "收藏数", "Most saved"], ["10", "完结高分", "Best finished"], ["3", "最新发表", "Newest"], ["1", "最近更新", "Just updated"], ["9", "随机", "Random"],
+] as const;
+/** Tags to explore by: its keyword search matches tags (美食 finds food novels). */
+export const JJ_TAGS = [
+  "甜文", "轻松", "日常", "爽文", "校园", "都市", "美食", "娱乐圈", "穿越时空", "重生", "系统", "破案", "悬疑推理", "种田文", "年代文",
+  "仙侠修真", "星际", "末世", "无限流", "青梅竹马", "群像", "成长", "治愈", "职场", "宫廷侯爵", "现代架空", "沙雕", "救赎", "基建", "直播",
+] as const;
+export interface ExploreQuery {
+  xx?: string;
+  sd?: string;
+  lx?: string;
+  isfinish?: string;
+  /** One word, matched against title, author, characters, pitch and tags. */
+  keywords?: string;
+  sort?: string;
+  page?: number;
+}
+export interface ExplorePage {
+  /** In 晋江's order, each now in the index (levelled when it is, else as it is scrolled to). */
+  items: CatalogItem[];
+  page: number;
+  /** Pages there are (100 novels a page), when 晋江 says. */
+  pages: number | null;
+  /** Another page after this one. */
+  more: boolean;
+  /** Novels on the page marked Not for me, left out. */
+  hidden: number;
+}
+
 export interface CatalogDetail extends CatalogItem {
   summary: string | null;
   names: string[];

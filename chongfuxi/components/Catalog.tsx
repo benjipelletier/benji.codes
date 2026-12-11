@@ -5,19 +5,21 @@
 // of its own from the header's menu (tab=catalog). 晋江文学城's library comes
 // in by itself, nightly; a novel is levelled when it scrolls into view, a few
 // at a time, and the level is worked out again against the deck each time it
-// is listed. A search can ask 晋江 for titles the index lacks.
+// is listed. A search can ask 晋江 for titles the index lacks, and Explore
+// browses 晋江's library live by pairing, era, type, status, a tag and order,
+// for finding what one doesn't know to search for.
 //
 // Owner only: titles, blurbs and covers are other people's.
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { CatalogBand, CatalogDetail, CatalogItem, CatalogPage, CatalogSort, CatalogStatus } from "@chongfuxi/lib/api";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { JJ_FACETS, JJ_SORTS, JJ_TAGS, type CatalogBand, type CatalogDetail, type CatalogItem, type CatalogPage, type CatalogSort, type CatalogStatus, type ExplorePage, type JjFacet } from "@chongfuxi/lib/api";
 import { get, send } from "@chongfuxi/lib/client";
 import { displayPinyin } from "@chongfuxi/lib/hanzi";
 import { routeChoice, routeParam, useRouteParam } from "@chongfuxi/lib/route";
 import { openWordPage } from "@chongfuxi/lib/wordpage";
 import { Loading, Sheet, ago, fmt, message, type Shell } from "./shared";
 
-type View = "open" | "want" | "hidden";
+type View = "open" | "explore" | "want" | "hidden";
 type BandKey = CatalogBand | "unlevelled" | "all";
 
 const BANDS: Array<{ key: BandKey; label: string }> = [
@@ -43,9 +45,17 @@ const SORTS: Array<{ key: CatalogSort; label: string }> = [
 ];
 const VIEWS: Array<{ key: View; label: string }> = [
   { key: "open", label: "Browse" },
-  { key: "want", label: "Want to read" },
+  { key: "explore", label: "Explore" },
+  { key: "want", label: "Want" },
   { key: "hidden", label: "Not for me" },
 ];
+/** Exploring 晋江: each facet's value ("" any), the one word, the order. */
+type Ex = Record<JjFacet, string> & { keywords: string; sort: string };
+const FACETS = Object.keys(JJ_FACETS) as JjFacet[];
+const EX_ROUTE: Record<JjFacet, string> = { xx: "jxx", sd: "jsd", lx: "jlx", isfinish: "jfin" };
+const SORT_FIRST = JJ_SORTS[0][0];
+/** Tags shown before "More tags". */
+const TAGS_SHOWN = 12;
 /** Items levelled in one request, as they scroll into view. */
 const LEVEL_AT_ONCE = 4;
 const HAN = /[㐀-鿿]/;
@@ -56,7 +66,12 @@ const genreShort = (g: string | null) => (g ? g.split("-").slice(1, 3).join(" ·
 const wan = (chars: number | null) => (chars ? (chars >= 10_000 ? `${Math.round(chars / 10_000)}万字` : `${fmt(chars)}字`) : null);
 
 export function CatalogPanel({ shell }: { shell: Shell }) {
-  const [view, setView] = useState<View>(() => routeChoice("cview", ["open", "want", "hidden"] as const) ?? "open");
+  const [view, setView] = useState<View>(() => routeChoice("cview", ["open", "explore", "want", "hidden"] as const) ?? "open");
+  const [ex, setEx] = useState<Ex>(() => ({
+    ...(Object.fromEntries(FACETS.map((f) => [f, routeChoice(EX_ROUTE[f], JJ_FACETS[f].values.map((v) => v[0])) ?? ""])) as Record<JjFacet, string>),
+    keywords: routeParam("jkw") ?? "",
+    sort: routeChoice("jsort", JJ_SORTS.map((v) => v[0])) ?? SORT_FIRST,
+  }));
   const [band, setBand] = useState<BandKey>(() => routeChoice("cband", BANDS.map((b) => b.key)) ?? "all");
   const [sort, setSort] = useState<CatalogSort>(() => routeChoice("csort", ["easy", "popular", "new"] as const) ?? "easy");
   const [typed, setTyped] = useState(() => routeParam("cq") ?? "");
@@ -74,6 +89,20 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
   useRouteParam("csort", sort === "easy" ? null : sort);
   useRouteParam("cq", q || null);
   useRouteParam("item", open ? String(open) : null);
+  const exploring = view === "explore";
+  useRouteParam("jxx", exploring && ex.xx ? ex.xx : null);
+  useRouteParam("jsd", exploring && ex.sd ? ex.sd : null);
+  useRouteParam("jlx", exploring && ex.lx ? ex.lx : null);
+  useRouteParam("jfin", exploring && ex.isfinish ? ex.isfinish : null);
+  useRouteParam("jkw", exploring && ex.keywords ? ex.keywords : null);
+  useRouteParam("jsort", exploring && ex.sort !== SORT_FIRST ? ex.sort : null);
+  /** A tag tapped on a book: explore 晋江 by it. */
+  const exploreTag = (tag: string) => {
+    setOpen(null);
+    setEx((was) => ({ ...was, keywords: tag }));
+    setView("explore");
+    window.scrollTo({ top: 0 });
+  };
 
   // The search waits for typing to stop.
   useEffect(() => {
@@ -105,44 +134,17 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
     [q, band, view, sort],
   );
   useEffect(() => {
-    if (!shell.canWrite) return;
+    if (!shell.canWrite || exploring) return;
     load(0);
-  }, [load, shell.canWrite]);
+  }, [load, shell.canWrite, exploring]);
 
-  // ---- levelling what scrolls into view, a few at a time, one request at a time.
-  const waiting = useRef<Set<number>>(new Set());
-  const busy = useRef(false);
-  const [levelling, setLevelling] = useState<Set<number>>(new Set());
-  const pump = useCallback(() => {
-    if (busy.current || !waiting.current.size) return;
-    const ids = [...waiting.current].slice(0, LEVEL_AT_ONCE);
-    ids.forEach((id) => waiting.current.delete(id));
-    busy.current = true;
-    setLevelling((s) => new Set([...s, ...ids]));
-    send<{ items: CatalogItem[] }>("catalog", { level: ids })
-      .then((r) => setItems((was) => was.map((w) => r.items.find((x) => x.id === w.id) ?? w)))
-      .catch(() => undefined)
-      .finally(() => {
-        busy.current = false;
-        setLevelling((s) => new Set([...s].filter((x) => !ids.includes(x))));
-        pump();
-      });
-  }, []);
-  const seen = useCallback(
-    (item: CatalogItem) => {
-      if (item.known !== null || item.levelError || item.kind !== "novel") return;
-      waiting.current.add(item.id);
-      pump();
-    },
-    [pump],
-  );
-  const unseen = useCallback((id: number) => waiting.current.delete(id), []);
+  const { levelling, seen, unseen } = useLevelling(setItems);
 
   // ---- more as the foot comes into view.
   const foot = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = foot.current;
-    if (!el || !page?.more) return;
+    if (!el || !page?.more || exploring) return;
     const io = new IntersectionObserver((es) => es[0].isIntersecting && !loading && load(items.length), { rootMargin: "600px" });
     io.observe(el);
     return () => io.disconnect();
@@ -207,6 +209,10 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
         </div>
       </div>
 
+      {exploring ? (
+        <Explore ex={ex} setEx={setEx} open={open} setOpen={setOpen} />
+      ) : (
+        <>
       <div className="cf-sfind cf-cat-find">
         <label className="cf-sfind-box">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -227,9 +233,14 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
         </label>
       </div>
       {canAskJj && (
-        <button className="cf-link cf-cat-jj" disabled={searching !== null} onClick={() => searchJj(q)}>
-          {searching ? `Asking 晋江 for “${searching}”…` : `Search 晋江 for “${q}”`}
-        </button>
+        <div className="cf-cat-jjs">
+          <button className="cf-link cf-cat-jj" disabled={searching !== null} onClick={() => searchJj(q)}>
+            {searching ? `Asking 晋江 for “${searching}”…` : `Titles on 晋江: “${q}”`}
+          </button>
+          <button className="cf-link cf-cat-jj" onClick={() => exploreTag(q.split(/[\s,，、]+/)[0])}>
+            Explore by it ›
+          </button>
+        </div>
       )}
       {searched && searched.q === q && (
         <p className="cf-cat-note">
@@ -292,11 +303,224 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
         </p>
       )}
 
+      {open !== null && <Detail id={open} onClose={() => setOpen(null)} onChanged={changed} onTag={exploreTag} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Levelling what scrolls into view, a few at a time, one request at a time. */
+function useLevelling(setItems: Dispatch<SetStateAction<CatalogItem[]>>) {
+  const waiting = useRef<Set<number>>(new Set());
+  const busy = useRef(false);
+  const [levelling, setLevelling] = useState<Set<number>>(new Set());
+  const pump = useCallback(() => {
+    if (busy.current || !waiting.current.size) return;
+    const ids = [...waiting.current].slice(0, LEVEL_AT_ONCE);
+    ids.forEach((id) => waiting.current.delete(id));
+    busy.current = true;
+    setLevelling((s) => new Set([...s, ...ids]));
+    send<{ items: CatalogItem[] }>("catalog", { level: ids })
+      .then((r) => setItems((was) => was.map((w) => r.items.find((x) => x.id === w.id) ?? w)))
+      .catch(() => undefined)
+      .finally(() => {
+        busy.current = false;
+        setLevelling((s) => new Set([...s].filter((x) => !ids.includes(x))));
+        pump();
+      });
+  }, [setItems]);
+  const seen = useCallback(
+    (item: CatalogItem) => {
+      if (item.known !== null || item.levelError || item.kind !== "novel") return;
+      waiting.current.add(item.id);
+      pump();
+    },
+    [pump],
+  );
+  const unseen = useCallback((id: number) => waiting.current.delete(id), []);
+  return { levelling, seen, unseen };
+}
+
+/**
+ * 晋江's library, asked live as its own 作品库 page filters it: pairing, era,
+ * type, finished or not, one word (a tag, an author, a title) and its orders,
+ * random too. 100 novels a page, the next as the foot comes into view; each
+ * joins the index on the way and is levelled as it scrolls into view.
+ */
+function Explore({ ex, setEx, open, setOpen }: { ex: Ex; setEx: Dispatch<SetStateAction<Ex>>; open: number | null; setOpen: (id: number | null) => void }) {
+  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [got, setGot] = useState<{ page: number; pages: number | null; more: boolean; hidden: number } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState(ex.keywords);
+  const [pick, setPick] = useState<JjFacet | "sort" | null>(null);
+  const [allTags, setAllTags] = useState(false);
+  const { levelling, seen, unseen } = useLevelling(setItems);
+  useEffect(() => setTyped(ex.keywords), [ex.keywords]);
+
+  const asked = useRef(0);
+  const load = useCallback(
+    (page: number) => {
+      const n = ++asked.current;
+      setLoading(true);
+      setError(null);
+      send<ExplorePage>("catalog", { explore: { ...ex, page } })
+        .then((p) => {
+          if (n !== asked.current) return;
+          setGot((was) => ({ page: p.page, pages: p.pages, more: p.more, hidden: (page > 1 && was ? was.hidden : 0) + p.hidden }));
+          setItems((was) => (page > 1 ? [...was, ...p.items.filter((i) => !was.some((w) => w.id === i.id))] : p.items));
+        })
+        .catch((e) => n === asked.current && setError(message(e)))
+        .finally(() => n === asked.current && setLoading(false));
+    },
+    [ex],
+  );
+  useEffect(() => {
+    setItems([]);
+    setGot(null);
+    load(1);
+  }, [load]);
+
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = foot.current;
+    if (!el || !got?.more || error) return;
+    const io = new IntersectionObserver((es) => es[0].isIntersecting && !loading && load(got.page + 1), { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [got, loading, error, load]);
+
+  const setWord = (w: string) => setEx((was) => ({ ...was, keywords: w.trim().split(/[\s,，、]+/)[0].slice(0, 30) }));
+  const anySet = FACETS.some((f) => ex[f]) || !!ex.keywords || ex.sort !== SORT_FIRST;
+  const tags = allTags ? JJ_TAGS : JJ_TAGS.slice(0, TAGS_SHOWN);
+  const optsOf = (k: JjFacet | "sort"): ReadonlyArray<readonly [string, string, string]> =>
+    k === "sort" ? JJ_SORTS : [["", "不限", "Any"], ...JJ_FACETS[k].values];
+  const labelOf = (k: JjFacet | "sort") => (k === "sort" ? "Order" : JJ_FACETS[k].label);
+  const changed = (item: CatalogItem) =>
+    setItems((was) => (item.status === "hidden" ? was.filter((w) => w.id !== item.id) : was.map((w) => (w.id === item.id ? item : w))));
+
+  return (
+    <div className="cf-cat-ex">
+      <p className="cf-cat-note">晋江&apos;s whole library, asked live. Pick what you like; each book is levelled as it scrolls into view.</p>
+      <div className="cf-cat-facets">
+        {[...FACETS, "sort" as const].map((k) => {
+          const v = ex[k];
+          const on = k === "sort" ? v !== SORT_FIRST : !!v;
+          const shown = optsOf(k).find((o) => o[0] === v);
+          return (
+            <button key={k} className={`cf-cat-facet${on ? " is-on" : ""}`} onClick={() => setPick(k)} aria-label={`${labelOf(k)}: ${shown?.[2] ?? "Any"}`}>
+              <small>{labelOf(k)}</small>
+              <b>{shown && (on || k === "sort") ? shown[1] : "Any"}</b>
+            </button>
+          );
+        })}
+        {anySet && (
+          <button className="cf-cat-facet is-clear" onClick={() => setEx({ xx: "", sd: "", lx: "", isfinish: "", keywords: "", sort: SORT_FIRST })}>
+            <small>&nbsp;</small>
+            <b>Clear all</b>
+          </button>
+        )}
+      </div>
+
+      <div className="cf-sfind cf-cat-find">
+        <label className="cf-sfind-box">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+            <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            enterKeyHint="search"
+            placeholder="One word: a tag, author, title…"
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              if (!e.target.value) setWord("");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setWord(typed);
+            }}
+            onBlur={() => typed.trim() !== ex.keywords && setWord(typed)}
+            aria-label="Explore 晋江 by a word"
+          />
+        </label>
+      </div>
+      <div className="cf-cat-tagpick" role="group" aria-label="Tags">
+        {tags.map((t) => (
+          <button key={t} className={`cf-cat-tag${ex.keywords === t ? " is-on" : ""}`} aria-pressed={ex.keywords === t} onClick={() => setWord(ex.keywords === t ? "" : t)}>
+            {t}
+          </button>
+        ))}
+        {!allTags && (
+          <button className="cf-cat-tag is-more" onClick={() => setAllTags(true)}>
+            {JJ_TAGS.length - TAGS_SHOWN} more
+          </button>
+        )}
+      </div>
+
+      {got && (
+        <p className="cf-cat-found">
+          {got.pages && got.pages > 1 ? `About ${fmt(got.pages * 100)} novels` : `${fmt(items.length)} novel${items.length === 1 ? "" : "s"}`}
+          {ex.sort === "9" ? ", in a random order" : ""}
+          {got.hidden > 0 && ` · ${fmt(got.hidden)} you marked Not for me left out`}
+        </p>
+      )}
+      {error && (
+        <p className="cf-error">
+          {error}{" "}
+          <button className="cf-link" onClick={() => load(got && items.length ? got.page + 1 : 1)}>
+            Try again
+          </button>
+        </p>
+      )}
+      {!got && loading && <Loading label="Asking 晋江…" />}
+      {got && !items.length && !loading && <p className="cf-muted cf-cat-empty">晋江 has nothing for that. Try fewer filters or another word.</p>}
+
+      <ul className="cf-cat-list">
+        {items.map((item) => (
+          <Row key={item.id} item={item} levelling={levelling.has(item.id)} onSeen={seen} onGone={unseen} onOpen={() => setOpen(item.id)} />
+        ))}
+      </ul>
+      <div ref={foot} />
+      {got && loading && <Loading label="Asking 晋江 for more…" small />}
+      {got && !got.more && items.length > 0 && <p className="cf-cat-crawl">That&apos;s all 晋江 has for this.</p>}
+
+      {pick && (
+        <Sheet label={labelOf(pick)} onClose={() => setPick(null)}>
+          <div className="cf-cat-opts">
+            <h3>{labelOf(pick)}</h3>
+            {optsOf(pick).map(([v, zh, en]) => {
+              const on = ex[pick] === v;
+              return (
+                <button
+                  key={v}
+                  className={`cf-cat-opt${on ? " is-on" : ""}`}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setEx((was) => ({ ...was, [pick]: v }));
+                    setPick(null);
+                  }}
+                >
+                  <b>{zh}</b>
+                  <span>{en}</span>
+                  {on && <i aria-hidden="true">✓</i>}
+                </button>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
       {open !== null && (
         <Detail
           id={open}
           onClose={() => setOpen(null)}
           onChanged={changed}
+          onTag={(t) => {
+            setOpen(null);
+            setWord(t);
+            window.scrollTo({ top: 0 });
+          }}
         />
       )}
     </div>
@@ -399,7 +623,7 @@ function Row({
   );
 }
 
-function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: (i: CatalogItem) => void }) {
+function Detail({ id, onClose, onChanged, onTag }: { id: number; onClose: () => void; onChanged: (i: CatalogItem) => void; onTag: (tag: string) => void }) {
   const [item, setItem] = useState<CatalogDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
@@ -525,7 +749,9 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             {item.tags.length > 0 && (
               <p className="cf-cat-tags">
                 {item.tags.map((t) => (
-                  <span key={t}>{t}</span>
+                  <button key={t} onClick={() => onTag(t)} title={`Explore 晋江 for ${t}`}>
+                    {t}
+                  </button>
                 ))}
               </p>
             )}
