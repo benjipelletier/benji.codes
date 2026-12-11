@@ -72,6 +72,8 @@ export async function wordReader(sql: Sql, owner: string, dict: Dict) {
       if (!known.has(w)) known.set(w, !unlock.blockersOf([w]).length);
       return known.get(w)!;
     },
+    /** A dictionary or corpus word. */
+    isWord: (w: string): boolean => vocab.has(w),
   };
 }
 

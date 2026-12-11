@@ -31,6 +31,7 @@ import { FetchError } from "./fetchtext";
 import { JJ_SOURCE, LIBRARY_PAGES, EXPLORE_PER_PAGE, JjError, exploreLibrary, fetchChapter, fetchInfo, fetchLibrary, novelIdOf, novelUrl, readUrl, searchTitles, type JjListed } from "./jjwxc";
 import { fetchSource } from "./reading";
 import { wordLooks } from "./review";
+import { guessNames } from "@chongfuxi/lib/cast";
 
 /** Items in one hand-in from Muse; the catalogue's size; a sample's characters; the words kept from one. */
 export const CATALOG_PER_POST = 25;
@@ -427,7 +428,8 @@ async function levelNovel(sql: Sql, owner: string, reader: Reader, id: number, n
       label = "第1–2章";
     }
     if (!HAN.test(body)) throw new JjError("chapter 1 has no text (it may need signing in)");
-    const names = [...new Set([...info.names, ...first.names])].slice(0, NAMES_MAX);
+    // 晋江 names the leads; the rest of the cast is guessed from the text (lib/cast.ts).
+    const names = [...new Set([...info.names, ...first.names, ...guessNames(body, reader.isWord)])].slice(0, NAMES_MAX);
     const b = bagOf(body.slice(0, SAMPLE_MAX), names, reader);
     if (b.words < 30) throw new JjError("chapter 1 is too short to level");
     const level = levelOf({ bag: b.bag, names, tokens: b.tokens }, reader);
