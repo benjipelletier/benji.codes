@@ -1861,7 +1861,7 @@ export interface EpisodeChapterPlan {
 // ------------------------------------------------------------- catalogue --
 
 /** What an item in the catalogue is: a drama or series, a YouTube channel or playlist, one video, a novel… */
-export type CatalogKind = "show" | "channel" | "video" | "novel" | "article" | "podcast" | "other";
+export type CatalogKind = "show" | "channel" | "video" | "novel" | "book" | "article" | "podcast" | "other";
 /** The owner's mark: not looked at yet, process it (Muse brings it into Watch), not for me, in Watch. */
 export type CatalogStatus = "new" | "want" | "hidden" | "done";
 /** Level by the share of words known: easy 92%+, with prep 85%+, stretch 75%+, hard below. */

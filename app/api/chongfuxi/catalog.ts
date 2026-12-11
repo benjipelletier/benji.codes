@@ -16,6 +16,9 @@
 // worked out again against the deck for the items on screen and, nightly, for
 // the rest, so items get easier as words are learnt.
 //
+// Any link can be added by hand too (a web page, a PDF of a book, a 晋江
+// novel): read on the server, levelled at once, and only its words kept.
+//
 // Exploring asks 晋江's filtered library live (pairing, era, type, finished,
 // a tag word, its orders, random too) for the owner to browse what they
 // don't know to search for; each page's novels join the index on the way.
@@ -27,7 +30,7 @@ import type { Dict } from "@chongfuxi/lib/dict";
 import type { Sql } from "./db";
 import { AgentError } from "./agent";
 import { wordReader } from "./analyse";
-import { FetchError } from "./fetchtext";
+import { FetchError, fetchDocument } from "./fetchtext";
 import { JJ_SOURCE, LIBRARY_PAGES, EXPLORE_PER_PAGE, JjError, exploreLibrary, fetchChapter, fetchInfo, fetchLibrary, novelIdOf, novelUrl, readUrl, searchTitles, type JjListed } from "./jjwxc";
 import { fetchSource } from "./reading";
 import { wordLooks } from "./review";
@@ -56,7 +59,7 @@ const CRAWL_BUDGET_MS = 240_000;
 /** A cached level older than this (hours) is worked out again by the nightly crawl. */
 const STALE_HOURS = 20;
 
-export const CATALOG_KINDS: CatalogKind[] = ["show", "channel", "video", "novel", "article", "podcast", "other"];
+export const CATALOG_KINDS: CatalogKind[] = ["show", "channel", "video", "novel", "book", "article", "podcast", "other"];
 /**
  * Levels by the share of words known, from the episodes' experience: a drama
  * at 80% is work even with prep; 85–92% is what prep is for; above, it can be
@@ -731,6 +734,83 @@ export async function writeCatalog(sql: Sql, owner: string, dict: Dict, input: R
     written.push({ url, id: Number(row.id), known: level.known, band: bandOf(level.known), words: b.tokens, replaced: !!exists });
   }
   return { written, failed, done };
+}
+
+/** Passages a long text is levelled from: this many, spread from its start to its end. */
+const PASSAGES = 5;
+
+/** A text short enough whole, else PASSAGES passages spread through it, each starting at a line or sentence. */
+export function spreadSample(text: string, max = SAMPLE_MAX): { body: string; label: string } {
+  if (text.length <= max) return { body: text, label: "the whole text" };
+  const size = Math.floor(max / PASSAGES);
+  const parts: string[] = [];
+  for (let i = 0; i < PASSAGES; i++) {
+    let start = Math.floor(((text.length - size) * i) / (PASSAGES - 1));
+    if (i > 0) {
+      const next = text.slice(start, start + 400).search(/[\n。！？]/);
+      if (next >= 0) start += next + 1;
+    }
+    parts.push(text.slice(start, start + size));
+  }
+  return { body: parts.join("\n"), label: `${PASSAGES} passages from start to end` };
+}
+
+/** Where a link is from, as a source name: its host without www. */
+const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+
+/**
+ * A link added by hand, levelled now: a 晋江 novel (indexed and levelled as the
+ * crawl does), or any page, PDF or text file (read whole, levelled from all of
+ * it or passages spread through it, only its words kept). Added again, it is
+ * levelled again. Owner only.
+ */
+export async function addLink(sql: Sql, owner: string, dict: Dict, input: { url?: unknown; title?: unknown }): Promise<{ id: number; added: boolean }> {
+  await ensureCatalog(sql);
+  if (typeof input.url !== "string" || !input.url.trim()) throw new AgentError("give a link");
+  const novel = novelIdOf(input.url);
+  if (novel) {
+    let info;
+    try {
+      info = await fetchInfo(novel);
+    } catch (e) {
+      throw e instanceof JjError ? new AgentError(e.message) : e;
+    }
+    const [had] = (await sql`select id from chongfuxi_catalog where owner_email = ${owner} and url = ${novelUrl(novel)}`) as unknown as Array<{ id: number }>;
+    const [id] = await indexNovels(sql, owner, [
+      { novelId: novel, title: info.title, author: info.author, pitch: info.pitch, tags: info.tags, genre: info.genre, finished: info.finished, size: info.size, score: null, names: info.names },
+    ]);
+    await levelNovel(sql, owner, await wordReader(sql, owner, dict), id, novel);
+    return { id, added: !had };
+  }
+  let doc: Awaited<ReturnType<typeof fetchDocument>>;
+  try {
+    doc = await fetchDocument(input.url);
+  } catch (e) {
+    throw e instanceof FetchError ? new AgentError(e.message) : e;
+  }
+  const reader = await wordReader(sql, owner, dict);
+  const sample = spreadSample(doc.text);
+  const names = guessNames(sample.body, reader.isWord).slice(0, NAMES_MAX);
+  const b = bagOf(sample.body, names, reader);
+  if (b.words < 30) throw new AgentError("too little Chinese there to level: a few hundred characters at least");
+  const level = levelOf({ bag: b.bag, names, tokens: b.tokens }, reader);
+  const title = text(input.title, 160) ?? text(doc.title, 160) ?? hostOf(doc.url);
+  const chars = [...doc.text].filter((c) => HAN.test(c)).length;
+  const kind: CatalogKind = doc.format === "pdf" || chars > 60_000 ? "book" : "article";
+  const meta = { size: chars, format: doc.format, pages: doc.pages, added: "link" };
+  const [had] = (await sql`select id from chongfuxi_catalog where owner_email = ${owner} and url = ${doc.url}`) as unknown as Array<{ id: number }>;
+  const [row] = (await sql`
+    insert into chongfuxi_catalog (owner_email, url, source, kind, title, tags, meta, sample_label, names,
+      bag, tokens, chars, first_known, known, new_words, known_at, levelled_at)
+    values (${owner}, ${doc.url}, ${hostOf(doc.url)}, ${kind}, ${title}, ${[]}, ${JSON.stringify(meta)}::jsonb, ${sample.label}, ${names},
+      ${JSON.stringify(b.bag)}::jsonb, ${b.tokens}, ${b.chars}, ${level.known}, ${level.known}, ${level.newWords}, now(), now())
+    on conflict (owner_email, url) do update set
+      kind = excluded.kind, title = excluded.title, meta = chongfuxi_catalog.meta || excluded.meta, sample_label = excluded.sample_label,
+      names = excluded.names, bag = excluded.bag, tokens = excluded.tokens, chars = excluded.chars,
+      known = excluded.known, new_words = excluded.new_words, known_at = now(), levelled_at = now(), level_error = null
+    returning id
+  `) as unknown as Array<{ id: number }>;
+  return { id: Number(row.id), added: !had };
 }
 
 /** Items taken out by their links. */

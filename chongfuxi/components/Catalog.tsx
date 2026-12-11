@@ -84,10 +84,13 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
   const [searching, setSearching] = useState<string | null>(null);
   const [searched, setSearched] = useState<{ q: string; found: number; added: number } | null>(null);
   const [filling, setFilling] = useState(false);
+  const [source, setSource] = useState<string | null>(() => routeParam("csrc"));
+  const [adding, setAdding] = useState(false);
   useRouteParam("cview", view === "open" ? null : view);
   useRouteParam("cband", band === "all" ? null : band);
   useRouteParam("csort", sort === "easy" ? null : sort);
   useRouteParam("cq", q || null);
+  useRouteParam("csrc", exploringNot(view) && source ? source : null);
   useRouteParam("item", open ? String(open) : null);
   const exploring = view === "explore";
   useRouteParam("jxx", exploring && ex.xx ? ex.xx : null);
@@ -119,6 +122,7 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
         q: q || undefined,
         band: band === "all" ? undefined : band,
         status: view,
+        source: source ?? undefined,
         sort,
         offset: offset || undefined,
       })
@@ -131,7 +135,7 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
         .catch((e) => n === asked.current && setError(message(e)))
         .finally(() => n === asked.current && setLoading(false));
     },
-    [q, band, view, sort],
+    [q, band, view, sort, source],
   );
   useEffect(() => {
     if (!shell.canWrite || exploring) return;
@@ -184,11 +188,29 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
   return (
     <div className="cf-cat">
       <div className="cf-cat-head">
-        <h2>Catalogue</h2>
+        <div className="cf-cat-head-row">
+          <h2>Catalogue</h2>
+          <button className="cf-link" onClick={() => setAdding(true)}>
+            + Add a link
+          </button>
+        </div>
         <p className="cf-muted">
-          {page ? `${fmt(total)} to read, levelled against your words from their first chapter` : "Things to read, levelled for you"}
+          {page ? `${fmt(total)} to read, each levelled against your words` : "Things to read, levelled for you"}
         </p>
       </div>
+      {adding && (
+        <AddLink
+          onClose={() => setAdding(false)}
+          onAdded={(id) => {
+            setAdding(false);
+            setView("open");
+            setBand("all");
+            setSource(null);
+            load(0);
+            setOpen(id);
+          }}
+        />
+      )}
 
       <div className="cf-switch-bar">
         <div className="cf-switch" role="tablist" aria-label="Catalogue">
@@ -248,6 +270,22 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
         </p>
       )}
 
+      {page && page.sources.length > 1 && (
+        <div className="cf-cat-sources" role="radiogroup" aria-label="From">
+          {[{ source: null as string | null, count: total }, ...page.sources].map((s) => (
+            <button
+              key={s.source ?? "all"}
+              role="radio"
+              aria-checked={source === s.source}
+              className={`cf-cat-tag${source === s.source ? " is-on" : ""}`}
+              onClick={() => setSource(s.source)}
+            >
+              {s.source === null ? "All" : s.source === "晋江文学城" ? "晋江" : s.source} <small>{short(s.count)}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="cf-cat-bands" role="tablist" aria-label="Level">
         {BANDS.map((b) => (
           <button
@@ -297,7 +335,7 @@ export function CatalogPanel({ shell }: { shell: Shell }) {
       <div ref={foot} />
       {page && loading && items.length > 0 && <Loading label="More…" small />}
 
-      {page?.crawl && (
+      {page?.crawl && (!source || source === "晋江文学城") && (
         <p className="cf-cat-crawl">
           From 晋江&apos;s library each night · last {ago(page.crawl.at)}: {fmt(page.crawl.report.indexed)} listed, {fmt(page.crawl.report.levelled)} levelled
         </p>
@@ -527,6 +565,54 @@ function Explore({ ex, setEx, open, setOpen }: { ex: Ex; setEx: Dispatch<SetStat
   );
 }
 
+const exploringNot = (v: View) => v !== "explore";
+
+/** A link added by hand: a web page, a PDF of a book, a 晋江 novel. Read on the server and levelled now. */
+function AddLink({ onClose, onAdded }: { onClose: () => void; onAdded: (id: number) => void }) {
+  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  const add = () => {
+    if (!url.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    send<{ id: number; added: boolean }>("catalog", { add: { url: url.trim(), title: title.trim() || undefined } }, "POST", undefined, { timeoutMs: 290_000 })
+      .then((r) => onAdded(r.id))
+      .catch((e) => setError(message(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Sheet label="Add a link" onClose={onClose}>
+      <form
+        className="cf-cat-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <h3>Add a link</h3>
+        <p className="cf-muted">A web page, a PDF of a book, a 晋江 novel. It&apos;s read now and levelled against your words; only its words are kept.</p>
+        <label>
+          <span>Link</span>
+          <input ref={field} type="url" inputMode="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} disabled={busy} />
+        </label>
+        <label>
+          <span>Title (optional)</span>
+          <input type="text" placeholder="Taken from the page" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
+        </label>
+        {error && <p className="cf-error">{error}</p>}
+        <button className="cf-btn" type="submit" disabled={busy || !url.trim()}>
+          {busy ? "Reading it…" : "Add and level"}
+        </button>
+        {busy && <p className="cf-muted cf-cat-add-wait">A whole book can take a minute.</p>}
+      </form>
+    </Sheet>
+  );
+}
+
 /** 1,234 → 1.2k, so six counts fit on two rows of chips at 360px. */
 const short = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
@@ -604,7 +690,7 @@ function Row({
       if (t) clearTimeout(t);
     };
   }, [item.known, item.levelError, onSeen, onGone]);
-  const facts = [item.creator, genreShort(item.genre), item.finished === null ? null : item.finished ? "完结" : "连载", item.units ? `${fmt(item.units)}章` : wan(item.size)].filter(Boolean);
+  const facts = [item.creator ?? (item.source !== "晋江文学城" ? item.source : null), genreShort(item.genre), item.finished === null ? null : item.finished ? "完结" : "连载", item.units ? `${fmt(item.units)}章` : wan(item.size)].filter(Boolean);
   return (
     <li ref={el}>
       <button className="cf-cat-row" onClick={onOpen}>
@@ -694,7 +780,7 @@ function Detail({ id, onClose, onChanged, onTag }: { id: number; onClose: () => 
                 <div className="cf-cat-meter-row">
                   <b>{pct(item.known)}</b>
                   <span>
-                    <strong>{BAND_LABEL[item.band]}</strong> · of {item.sample ?? "the sample"}&apos;s words known
+                    <strong>{BAND_LABEL[item.band]}</strong> · of its words known, from {item.sample ?? "a sample"}
                   </span>
                 </div>
                 <div className="cf-cat-bar" aria-hidden="true">
@@ -763,7 +849,7 @@ function Detail({ id, onClose, onChanged, onTag }: { id: number; onClose: () => 
 
             {item.newList.length > 0 && (
               <section className="cf-cat-new">
-                <h4>New words in {item.sample ?? "the sample"}, most said first</h4>
+                <h4>New words, most said first</h4>
                 <ul>
                   {item.newList.map((w) => (
                     <li key={w.word}>

@@ -16390,3 +16390,77 @@ button.cf-how-text {
   color: var(--cf-ink-soft);
   cursor: pointer;
 }
+
+/* ---- Adding a link to the catalogue, and its sources as a filter. */
+.cf-cat-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cfx .cf-cat-head-row .cf-link {
+  flex: none;
+  min-height: 40px;
+}
+
+.cf-cat-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cf-cat-sources small {
+  margin-left: 3px;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 11.5px;
+  opacity: 0.7;
+}
+
+.cf-cat-add h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--cf-ink);
+}
+
+.cf-cat-add > p {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+}
+
+.cf-cat-add label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.cf-cat-add label span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+
+.cfx .cf-cat-add input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--cf-rule);
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-card, var(--cf-bg));
+  color: var(--cf-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.cfx .cf-cat-add .cf-btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.cf-cat-add-wait {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  text-align: center;
+}

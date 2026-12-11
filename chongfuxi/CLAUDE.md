@@ -2235,10 +2235,54 @@ throughout: titles, blurbs and covers are other people's.
   the pitch, the blurb (four lines, More), tags (each exploring 晋江 by it), the characters counted as
   known, and the new words of the sample, most said first, each opening
   its word page.
+- **Any link** (the owner: "make the catalog source agnostic, not just
+  jjwxc. I also want to send in a PDF link to a book. Or another random
+  website"): "+ Add a link" beside the title opens a sheet (`AddLink` in
+  Catalog.tsx; a link and an optional title) that reads it at once and
+  levels it (POST `catalog` `{ add: { url, title? } }`, `addLink` in
+  catalog.ts, up to about five minutes for a whole book), then opens its
+  sheet. A 晋江 novel link goes the usual way (indexed, chapter 1).
+  Anything else is fetched by `fetchDocument` (fetchtext.ts): a PDF, told
+  by its type or its `%PDF-` bytes, up to 40 MB, read with
+  [unpdf](https://github.com/unjs/unpdf) (MIT, imported only then; its
+  title from the PDF's metadata, "Microsoft Word - " and the extension
+  dropped, else the file name; line breaks inside Chinese joined), plain
+  text as text, and any other page as the text analyser reads one (the
+  charset from the header or a meta tag, GBK pages too). The sample is
+  the whole text up to `SAMPLE_MAX`, or for a longer one `PASSAGES` (5)
+  passages spread from start to end (`spreadSample`), so a book is judged
+  on more than its opening; characters' names are guessed from it as for
+  晋江 (`guessNames`) and counted as known. Under 30 words is refused. A
+  PDF or a text over 60k characters is a `book`, else an `article`; the
+  source is the link's host (marxists.org). Only the words are kept, as
+  for 晋江. Adding a link again updates the same row. Private and local
+  addresses are refused (`checkUrl`). Errors say what went wrong ("The
+  link answered 404.", "No Chinese text found on that page.", "That PDF
+  couldn't be read.": a scanned PDF has no text to read).
+- **Sources**: with two or more, chips under the search (All, then each
+  source with its count, 晋江文学城 as 晋江; `csrc` in the address) filter
+  the page, the band counts following. A row from elsewhere shows its
+  source where an author would be; the sheet's button reads "Read on
+  marxists.org", and the meter says what it was judged from ("from the
+  whole text", "from 5 passages from start to end").
+- **Names guessed** (`lib/cast.ts`, `guessNames`): about half the words
+  a 晋江 chapter 1 didn't know were one character, pieces of names the
+  splitter cut up. Runs of two or three characters starting with a common
+  surname (four with a compound one), said at least three times (three
+  characters: twice), not themselves a word, not ending in a particle
+  and not cut across a word, are taken as names, with the given name and
+  a doubled last character (阿娇娇) too. It adds about one point to a
+  chapter's share known, up to five. Levels already kept get it when
+  next levelled.
+- **How well 晋江 fits now** (a survey in December 2026, about 100 novels
+  across ten slices, levelled against a deck of the 3,000 commonest
+  words): chapter 1 is 73 to 83% known, medians 73 to 77%; none reached
+  Prep. 晋江 alone won't give Easy reading yet, hence other sources.
 - **Routes**: `catalog` (owner): GET `?q&band&source&status&sort&offset`
   a page (`CatalogPage`: items, counts by band, sources, the last crawl),
   `?id=` one; POST `{ id, status }`, `{ level }`, `{ search }`,
-  `{ crawl }`, `{ explore: { xx, sd, lx, isfinish, keywords, sort, page } }`
+  `{ crawl }`, `{ explore: { xx, sd, lx, isfinish, keywords, sort, page } }`,
+  `{ add: { url, title? } }`
   (`ExplorePage`: items, page, pages, more, hidden). Muse's `agent/catalog` (same token) hands in items from
   other sources with their sample text or link (up to 25 at once; 晋江
   novels are refused, they come in by themselves), marks `{ done: [url] }`,

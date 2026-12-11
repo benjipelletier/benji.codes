@@ -105,3 +105,84 @@ export async function fetchPage(raw: string): Promise<{ title: string | null; te
   if (han(page.text) < 10) throw new FetchError("No Chinese text found on that page.");
   return { ...page, url: url.toString() };
 }
+
+/** Longest PDF read, in bytes: a whole book fits. */
+const PDF_MAX = 40_000_000;
+const PDF_TIMEOUT_MS = 40_000;
+
+/**
+ * A link's Chinese text, whatever it is: a web page (as `fetchPage` reads it),
+ * a PDF (its text layer, through unpdf; a scan with no text layer has none),
+ * or plain text. For the catalogue's "Add a link".
+ */
+export async function fetchDocument(
+  raw: string,
+): Promise<{ title: string | null; text: string; url: string; format: "web" | "pdf" | "text"; pages: number | null }> {
+  const url = checkUrl(raw);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(PDF_TIMEOUT_MS),
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        "accept-language": "zh-CN,zh;q=0.9,en;q=0.5",
+        accept: "text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.5",
+      },
+    });
+  } catch {
+    throw new FetchError("The link didn't answer.");
+  }
+  if (!res.ok) throw new FetchError(`The link answered ${res.status}.`);
+  const type = res.headers.get("content-type") ?? "";
+  const length = Number(res.headers.get("content-length")) || 0;
+  if (length > PDF_MAX) throw new FetchError(`That file is ${Math.round(length / 1e6)} MB: ${PDF_MAX / 1e6} MB at most.`);
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } catch {
+    throw new FetchError("The link stopped answering part way.");
+  }
+  const isPdf = /application\/pdf/i.test(type) || new TextDecoder("latin1").decode(bytes.slice(0, 5)) === "%PDF-";
+  if (isPdf) {
+    if (bytes.length > PDF_MAX) throw new FetchError(`That file is over ${PDF_MAX / 1e6} MB.`);
+    const { getDocumentProxy, extractText, getMeta } = await import("unpdf");
+    let text: string;
+    let pages: number;
+    let title: string | null = null;
+    try {
+      const pdf = await getDocumentProxy(bytes);
+      const meta = await getMeta(pdf).catch(() => null);
+      const t = (meta?.info as Record<string, unknown> | undefined)?.Title;
+      // Word's export names itself in the title ("Microsoft Word - 书名.doc").
+      const clean = typeof t === "string" ? t.replace(/^Microsoft Word\s*-\s*/i, "").replace(/\.(docx?|pdf)$/i, "").trim() : "";
+      title = clean ? clean.slice(0, 200) : null;
+      const got = await extractText(pdf, { mergePages: true });
+      text = Array.isArray(got.text) ? got.text.join("\n") : got.text;
+      pages = got.totalPages;
+    } catch {
+      throw new FetchError("That PDF couldn't be read.");
+    }
+    // A PDF breaks its lines where the page does, words and all (怎么 / 样): joined again between Chinese.
+    text = text.replace(/([㐀-鿿，、；：“‘《（])[ \t]*\n[ \t]*(?=[㐀-鿿，。、；：！？”’》）])/g, "$1");
+    if (han(text) < 10) throw new FetchError("No Chinese text in that PDF (a scan has no text to read).");
+    const name = decodeURIComponent(url.pathname.split("/").pop() ?? "").replace(/\.pdf$/i, "");
+    return { title: title ?? (name || null), text, url: url.toString(), format: "pdf", pages };
+  }
+  const head = new TextDecoder("latin1").decode(bytes.slice(0, 4096));
+  const charset = type.match(/charset=([\w-]+)/i)?.[1] ?? head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1] ?? "utf-8";
+  let decoded: string;
+  try {
+    decoded = new TextDecoder(charset.toLowerCase()).decode(bytes.slice(0, PAGE_MAX * 4));
+  } catch {
+    decoded = new TextDecoder("utf-8").decode(bytes.slice(0, PAGE_MAX * 4));
+  }
+  if (/text\/plain/i.test(type) || !/<[a-z!][\s\S]*>/i.test(decoded.slice(0, 2000))) {
+    if (han(decoded) < 10) throw new FetchError("No Chinese text found at that link.");
+    const name = decodeURIComponent(url.pathname.split("/").pop() ?? "").replace(/\.\w+$/, "");
+    return { title: name || null, text: decoded, url: url.toString(), format: "text", pages: null };
+  }
+  const page = pageText(decoded);
+  if (han(page.text) < 10) throw new FetchError("No Chinese text found on that page.");
+  return { ...page, url: url.toString(), format: "web", pages: null };
+}

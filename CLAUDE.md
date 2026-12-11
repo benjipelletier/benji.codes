@@ -97,6 +97,10 @@ on the landing page. All seven current projects are enabled.
   blurbs, tags, cover links) and reads each novel's free first chapter to level
   it, keeping only the words and how often each is said, never the text; covers
   are hotlinked, not copied. Served only to the owner, each linking back to 晋江.
+- **chongfuxi**'s catalogue also levels any link its owner adds (a web page,
+  a PDF, a 晋江 novel), keeping only the words and how often each is said,
+  never the text, served only to the owner. PDFs are read with
+  [unpdf](https://github.com/unjs/unpdf) (MIT).
 - **chongfuxi** keeps drama subtitles its owner's agent hands in
   (`app/api/chongfuxi/episodes.ts`) for the owner's study; they are served
   only to the owner, never publicly.
