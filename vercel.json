@@ -1,5 +1,6 @@
 {
   "crons": [
-    { "path": "/api/riddleyu/generate", "schedule": "0 5 * * *" }
+    { "path": "/api/riddleyu/generate", "schedule": "0 5 * * *" },
+    { "path": "/api/chongfuxi/catalog/crawl", "schedule": "17 9 * * *" }
   ]
 }

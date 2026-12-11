@@ -92,6 +92,11 @@ on the landing page. All seven current projects are enabled.
 - **chongfuxi**'s Muse page (`app/api/chongfuxi/musepage.ts`) may quote
   passages from the web, credited with a link; pages are served only to the
   owner.
+- **chongfuxi**'s catalogue (`app/api/chongfuxi/jjwxc.ts`, `catalog.ts`) indexes
+  [晋江文学城](https://www.jjwxc.net)'s public library pages (titles, authors,
+  blurbs, tags, cover links) and reads each novel's free first chapter to level
+  it, keeping only the words and how often each is said, never the text; covers
+  are hotlinked, not copied. Served only to the owner, each linking back to 晋江.
 - **chongfuxi** keeps drama subtitles its owner's agent hands in
   (`app/api/chongfuxi/episodes.ts`) for the owner's study; they are served
   only to the owner, never publicly.

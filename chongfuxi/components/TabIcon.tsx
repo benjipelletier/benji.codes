@@ -2,13 +2,14 @@
 // its Chinese name set over it. The character carries a halo in the colour
 // behind it (--cf-tab-halo), so it reads where it crosses a line.
 
-export type TabIconKind = "review" | "cards" | "muse" | "lookup" | "stats" | "settings";
+export type TabIconKind = "review" | "cards" | "muse" | "lookup" | "catalog" | "stats" | "settings";
 
 const GLYPH: Record<TabIconKind, { zh: string; x: number; y: number; size: number }> = {
   review: { zh: "复", x: 16, y: 16.5, size: 16.5 },
   cards: { zh: "卡", x: 14.5, y: 18.5, size: 16 },
   muse: { zh: "思", x: 16, y: 15, size: 13 },
   lookup: { zh: "查", x: 13.5, y: 13.5, size: 13.5 },
+  catalog: { zh: "看", x: 16, y: 18.5, size: 12.5 },
   stats: { zh: "统", x: 11, y: 11.5, size: 16.5 },
   settings: { zh: "设", x: 16, y: 16, size: 12.5 },
 };
@@ -40,6 +41,16 @@ function Drawing({ kind }: { kind: TabIconKind }) {
         <>
           <circle cx="13.5" cy="13.5" r="10" className="cf-ti-face" />
           <path d="M21 21l6.5 6.5" />
+        </>
+      );
+    // Books on a shelf, one face out, the character on its cover: things to read.
+    case "catalog":
+      return (
+        <>
+          <rect x="3.5" y="6" width="6" height="21.5" rx="1.5" className="cf-ti-fill" />
+          <rect x="23" y="4" width="5.5" height="23.5" rx="1.5" transform="rotate(8 25.75 27.5)" className="cf-ti-fill" />
+          <rect x="10" y="7.5" width="12" height="20" rx="2" className="cf-ti-face" />
+          <path d="M2 28.5h28" />
         </>
       );
     // Bars rising to the right, on a baseline.

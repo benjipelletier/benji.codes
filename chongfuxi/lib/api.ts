@@ -1861,10 +1861,16 @@ export type CatalogStatus = "new" | "want" | "hidden" | "done";
 /** Level by the share of words known: easy 92%+, with prep 85%+, stretch 75%+, hard below. */
 export type CatalogBand = "easy" | "prep" | "stretch" | "hard";
 
-/** Something to watch or read, levelled by a sample (its first episode or chapter) against the deck now. */
+/**
+ * Something to watch or read. Indexed first (a 晋江 novel from its library
+ * page), levelled later by a sample (its first chapter or episode) against
+ * the deck; known is null until then.
+ */
 export interface CatalogItem {
   id: number;
   url: string;
+  /** Where to read or watch it (晋江's mobile reader for a novel). */
+  read: string;
   source: string;
   kind: CatalogKind;
   title: string;
@@ -1872,21 +1878,50 @@ export interface CatalogItem {
   creator: string | null;
   image: string | null;
   tags: string[];
-  /** Episodes, videos or chapters, when Muse said. */
+  /** The one-line pitch (晋江's 一句话简介). */
+  pitch: string | null;
+  /** 晋江's genre path ("原创-言情-近代现代-爱情"). */
+  genre: string | null;
+  finished: boolean | null;
+  /** Characters in the whole work, when the source says. */
+  size: number | null;
+  /** Episodes, videos or chapters. */
   units: number | null;
   /** What the sample was: "Episode 1", "第1章". */
   sample: string | null;
-  /** Words and Han characters in the sample. */
-  words: number;
-  chars: number;
-  /** Share of the sample's words known now (0–1), and when it was handed in. */
-  known: number;
-  firstKnown: number;
-  band: CatalogBand;
+  /** Words in the sample. */
+  words: number | null;
+  /** Share of the sample's words known now (0–1), and when it was levelled; null until levelled. */
+  known: number | null;
+  firstKnown: number | null;
+  band: CatalogBand | null;
   /** Distinct words in the sample not known. */
-  newWords: number;
+  newWords: number | null;
+  /** Why it couldn't be levelled (locked, chapter 1 behind a sign-in). */
+  levelError: string | null;
   status: CatalogStatus;
   addedAt: number;
+}
+
+export type CatalogSort = "easy" | "popular" | "new";
+export interface CatalogQuery {
+  q?: string;
+  band?: CatalogBand | "unlevelled";
+  source?: string;
+  /** "open" (new and want, the default), or one mark. */
+  status?: CatalogStatus | "open";
+  sort?: CatalogSort;
+  offset?: number;
+}
+export interface CatalogPage {
+  items: CatalogItem[];
+  offset: number;
+  more: boolean;
+  /** Items matching the search and marks, by band (before the band filter). */
+  counts: Record<CatalogBand | "unlevelled" | "all", number>;
+  sources: Array<{ source: string; count: number }>;
+  /** The nightly crawl's last run. */
+  crawl: { at: number; report: { pages: number; indexed: number; levelled: number; failed: number; relevelled: number; errors: string[] } } | null;
 }
 
 export interface CatalogDetail extends CatalogItem {

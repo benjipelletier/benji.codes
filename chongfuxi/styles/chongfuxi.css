@@ -15707,3 +15707,521 @@ button.cf-how-text {
   display: block;
   margin: 10px auto 0;
 }
+
+/* ---------------------------------------------------------- The catalogue --
+ * Things to read, levelled for the owner (components/Catalog.tsx). Each band
+ * has a colour: easy green, with prep the accent, stretch amber, hard red. */
+.cf-cat {
+  --cf-band-easy: var(--cf-up);
+  --cf-band-prep: var(--cf-accent);
+  --cf-band-stretch: var(--cf-new);
+  --cf-band-hard: var(--cf-down);
+  padding-bottom: 24px;
+}
+
+.cf-cat .is-easy { --cf-band: var(--cf-band-easy); }
+.cf-cat .is-prep { --cf-band: var(--cf-band-prep); }
+.cf-cat .is-stretch { --cf-band: var(--cf-band-stretch); }
+.cf-cat .is-hard { --cf-band: var(--cf-band-hard); }
+.cf-cat .is-none,
+.cf-cat .is-unlevelled { --cf-band: var(--cf-ink-faint); }
+
+.cf-cat-head h2 {
+  margin: 4px 0 2px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.cf-cat-head p {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+
+.cf-cat .cf-switch-bar {
+  margin-top: 0;
+}
+
+.cf-cat-find {
+  margin-top: 6px;
+}
+
+.cfx .cf-cat-jj {
+  margin-top: 8px;
+  min-height: 36px;
+}
+
+.cf-cat-note {
+  margin: 8px 2px 0;
+  font-size: 12.5px;
+  color: var(--cf-ink-soft);
+}
+
+/* Six bands as chips, three to a row, a dot in each band's colour. */
+.cf-cat-bands {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cfx .cf-cat-band {
+  align-items: center;
+}
+
+.cf-cat-band i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cf-band);
+  margin-right: 2px;
+}
+
+.cf-cat-band.is-unlevelled i {
+  background: none;
+  border: 1.5px dashed var(--cf-ink-faint);
+  width: 6px;
+  height: 6px;
+}
+
+.cf-cat-sort {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: 10px 0 4px;
+}
+
+.cfx .cf-cat-sort button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--cf-radius-sm);
+  background: none;
+  color: var(--cf-ink-faint);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cfx .cf-cat-sort button.is-on {
+  background: var(--cf-sunken);
+  color: var(--cf-ink);
+}
+
+.cf-cat-empty {
+  margin: 24px 0;
+  text-align: center;
+}
+
+.cf-cat-empty p {
+  margin: 0 0 12px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-cat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cf-cat-list li + li {
+  border-top: 1px solid var(--cf-rule);
+}
+
+.cfx .cf-cat-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 56px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cf-cat-cover {
+  position: relative;
+  width: 48px;
+  height: 66px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cf-band) 22%, var(--cf-surface)), color-mix(in srgb, var(--cf-band) 8%, var(--cf-surface)));
+  box-shadow: 0 0 0 1px var(--cf-rule);
+}
+
+.cf-cat-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cf-cat-cover b {
+  font-family: var(--cf-zh);
+  font-size: 22px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--cf-band) 70%, var(--cf-ink));
+}
+
+.cf-cat-cover.is-big {
+  width: 84px;
+  height: 116px;
+  border-radius: 8px;
+}
+
+.cf-cat-cover.is-big b {
+  font-size: 36px;
+}
+
+.cf-cat-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cf-cat-title {
+  font-family: var(--cf-zh);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-cat-want {
+  margin-left: 5px;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--cf-down);
+}
+
+.cf-cat-facts {
+  font-size: 12px;
+  color: var(--cf-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-cat-pitch {
+  font-family: var(--cf-zh);
+  font-size: 12.5px;
+  color: var(--cf-ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The share known, in its band's colour, and how many new words. */
+.cf-cat-level {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-cat-level b {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--cf-band);
+  line-height: 1.1;
+}
+
+.cf-cat-level small {
+  font-size: 11px;
+  color: var(--cf-ink-faint);
+  white-space: nowrap;
+}
+
+.cf-cat-level.is-busy b {
+  animation: cf-cat-breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes cf-cat-breathe {
+  50% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-cat-level.is-busy b { animation: none; }
+}
+
+.cf-cat-crawl {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--cf-ink-faint);
+  text-align: center;
+}
+
+/* A book's sheet. */
+.cf-cat-detail {
+  padding-top: 4px;
+}
+
+.cf-cat-d-top {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding-right: 36px;
+}
+
+.cf-cat-d-top h3 {
+  margin: 2px 0 4px;
+  font-family: var(--cf-zh);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--cf-ink);
+}
+
+.cf-cat-d-top p {
+  margin: 0 0 3px;
+}
+
+.cf-cat-d-by {
+  font-family: var(--cf-zh);
+  font-size: 14px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-cat-d-top .cf-cat-facts {
+  display: flex;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.cf-cat-d-top .cf-cat-facts span {
+  white-space: nowrap;
+}
+
+.cf-cat-d-top .cf-cat-facts span + span::before {
+  content: "·";
+  margin: 0 5px;
+}
+
+.cf-cat-d-src {
+  font-size: 11.5px;
+  color: var(--cf-ink-faint);
+}
+
+.cf-cat-meter {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: var(--cf-radius-sm);
+  background: color-mix(in srgb, var(--cf-band) 8%, var(--cf-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cf-band) 25%, transparent);
+}
+
+.cf-cat-meter-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.cf-cat-meter-row b {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--cf-band);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-cat-meter-row span {
+  font-size: 13px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-cat-meter-row strong {
+  color: var(--cf-ink);
+}
+
+.cf-cat-bar {
+  position: relative;
+  height: 6px;
+  margin: 8px 0;
+  border-radius: 3px;
+  background: var(--cf-sunken);
+}
+
+.cf-cat-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--cf-band);
+}
+
+.cf-cat-bar u {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--cf-surface);
+}
+
+.cf-cat-meter p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.cf-cat-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.cfx .cf-cat-actions .cf-btn {
+  text-align: center;
+  text-decoration: none;
+}
+
+.cf-cat-marks {
+  display: flex;
+  gap: 8px;
+}
+
+.cfx .cf-cat-marks .cf-link {
+  flex: 1;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.cfx .cf-cat-marks .cf-link.is-on {
+  background: var(--cf-down-soft);
+  color: var(--cf-down);
+}
+
+.cfx .cf-cat-marks .cf-link.is-quiet {
+  background: var(--cf-sunken);
+  color: var(--cf-ink-soft);
+}
+
+.cf-cat-d-pitch {
+  margin: 16px 0 0;
+  font-family: var(--cf-zh);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cf-cat-d-intro {
+  margin-top: 8px;
+}
+
+.cf-cat-d-intro p {
+  margin: 0 0 6px;
+  font-family: var(--cf-zh);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--cf-ink-soft);
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cf-cat-d-intro.is-open p {
+  display: block;
+}
+
+.cf-cat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+
+.cf-cat-tags span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--cf-sunken);
+  font-family: var(--cf-zh);
+  font-size: 12px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-cat-names {
+  margin: 12px 0 0;
+  font-family: var(--cf-zh);
+  font-size: 13.5px;
+}
+
+.cf-cat-names small {
+  display: block;
+  font-family: var(--cf-font-latin, system-ui);
+  font-size: 11.5px;
+  color: var(--cf-ink-faint);
+}
+
+.cf-cat-new {
+  margin-top: 18px;
+}
+
+.cf-cat-new h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+
+.cf-cat-new ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cf-cat-new li + li {
+  border-top: 1px solid var(--cf-rule);
+}
+
+.cfx .cf-cat-new button {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cf-cat-new b {
+  font-family: var(--cf-zh);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cf-cat-new span {
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--cf-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-cat-new span i {
+  margin-right: 6px;
+  font-style: normal;
+  color: var(--cf-ink);
+}
+
+.cf-cat-new small {
+  font-size: 11.5px;
+  color: var(--cf-ink-faint);
+  font-variant-numeric: tabular-nums;
+}

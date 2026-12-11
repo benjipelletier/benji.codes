@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnkiSync, Summary } from "@chongfuxi/lib/api";
 import { get, today } from "@chongfuxi/lib/client";
 import { CardsPanel } from "./CardsPanel";
+import { CatalogPanel } from "./Catalog";
 import { SettingsPanel, type SettingsPage } from "./SettingsPanel";
 import { LookupPanel } from "./LookupPanel";
 import { Account } from "./Account";
@@ -27,7 +28,7 @@ import * as outbox from "@chongfuxi/lib/outbox";
 import { routeChoice, setRouteParam } from "@chongfuxi/lib/route";
 import { Loading, Waiting, fmt, message, useBackLayer, useOutbox, type Shell } from "./shared";
 
-const TAB_KEYS = ["review", "cards", "muse", "lookup", "stats", "settings"] as const;
+const TAB_KEYS = ["review", "cards", "muse", "lookup", "catalog", "stats", "settings"] as const;
 type Tab = (typeof TAB_KEYS)[number];
 
 // Each icon carries a character of the tab's Chinese name: 复习, 卡片, 思 (Muse), 查, 统计, 设置.
@@ -42,6 +43,8 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: "lookup", label: "Look up" },
   // Stats and Settings (bringing material in, bug reports, how cards are chosen; it was
   // Import) are pages in the header's menu: six tabs were too many for the bar.
+  // Things to read, levelled for the owner: a page in the header's menu, the owner's only.
+  { key: "catalog", label: "Catalogue" },
   { key: "stats", label: "Stats" },
   { key: "settings", label: "Settings" },
 ];
@@ -184,6 +187,7 @@ export function ChongfuxiApp() {
         {routed && summary?.viewer.configured && tab === "cards" && <CardsPanel shell={shell} />}
         {routed && summary?.viewer.configured && tab === "muse" && <StuckList shell={shell} />}
         {routed && summary?.viewer.configured && tab === "lookup" && <LookupPanel shell={shell} routed />}
+        {routed && summary?.viewer.configured && tab === "catalog" && <CatalogPanel shell={shell} />}
         {routed && summary?.viewer.configured && tab === "stats" && <StatsPanel shell={shell} />}
         {routed && summary && tab === "settings" && <SettingsPanel shell={shell} start={settingsPage} />}
       </main>

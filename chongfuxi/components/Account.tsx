@@ -12,8 +12,10 @@ import { message, useBackLayer } from "./shared";
 import { TabIcon } from "./TabIcon";
 
 /** The pages kept in this menu rather than on the tab bar. */
-export type MenuPage = "stats" | "settings";
-const PAGES: Array<{ key: MenuPage; label: string; sub: string }> = [
+export type MenuPage = "catalog" | "stats" | "settings";
+const PAGES: Array<{ key: MenuPage; label: string; sub: string; owner?: boolean }> = [
+  // The owner's only: the titles and blurbs are other people's.
+  { key: "catalog", label: "Catalogue", sub: "Novels to read, levelled for you", owner: true },
   { key: "stats", label: "Stats", sub: "Reviews, retention, forecast" },
   { key: "settings", label: "Settings", sub: "Bring words in, algorithm, bugs" },
 ];
@@ -48,7 +50,7 @@ export function Account({ viewer, page, onPage }: { viewer: Viewer; page: string
 
   const pages = (
     <nav className="cf-acct-pages" aria-label="More">
-      {PAGES.map((p) => (
+      {PAGES.filter((p) => !p.owner || viewer.isOwner).map((p) => (
         <button
           key={p.key}
           role="menuitem"

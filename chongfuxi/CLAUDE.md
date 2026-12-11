@@ -46,8 +46,9 @@ check every screen at 360px wide first.
 - Navigation is a bottom tab bar (thumb reach) of four: Review, Cards, Muse,
   Look up (the owner's only). Stats and Settings (Import until the owner
   renamed it; an old `tab=import` address still opens it) were tabs too
-  until the owner found six "hella cluttered": they are now the first two
-  rows of the header's menu (`MenuPage` in `components/Account.tsx`), each
+  until the owner found six "hella cluttered": they are now rows of the
+  header's menu (`MenuPage` in `components/Account.tsx`), after the owner's
+  Catalogue (see The catalogue), each
   with its tab icon and a line under it, still pages in the address
   (`tab=stats`, `tab=settings`) that back leaves for Review.
   The header holds the title and one quiet line (`Glance` in
@@ -2140,37 +2141,94 @@ text; a new source needs its reader, a `source` value and its add form.
   stand-ins: the page reading, simplifying and splitting on their own, the
   writes against a local Postgres.
 
-## The catalogue (in progress)
+## The catalogue
 
-Things to watch or read, levelled for the owner (December 2026; the owner:
-"scroll through a whole catalogue of things that have been guesstimated
-leveled for me… later on we can build the suggestion engine"). Server only
-so far (`app/api/chongfuxi/catalog.ts`); no screen yet, and the owner has
-asked for it to be exhaustive, or at least dynamic, so the sourcing is
-still being decided (an app-side 晋江文学城 crawl with lazy levelling and a
-live search was proposed; YouTube through Muse).
+Things to read (and later watch), each guessed at a level for the owner
+(December 2026; the owner: "scroll through a whole catalogue of things that
+have been guesstimated leveled for me… later on we can build the suggestion
+engine", then "I want the catalogue exhaustive… or at least dynamic", and
+"晋江 first. Skip YouTube. Let's make a whole separate page"). Owner only
+throughout: titles, blurbs and covers are other people's.
 
-- Muse hands items in (same token): POST `/api/chongfuxi/agent/catalog`
-  `{ items: [{ url, source, kind, title, titleEn?, creator?, image?,
-  summary?, tags?, units?, names?, sample: { label, text? | url? } }] }`,
-  up to `CATALOG_PER_POST` (25) at once, `CATALOG_MAX` (3000) in all; the
-  url identifies an item and sending it again replaces it (its mark kept).
-  `{ done: [url] }` marks items brought into Watch; DELETE `{ urls }`. GET
-  (`?status=want`) gives the brief, the bands and every item levelled now.
-- **Only the sample's words are kept** (`bag`, word → count; never the
-  text), split as the text analyser splits (`wordReader` in analyse.ts;
-  `names`, a novel's characters, kept whole and counted as known), so each
-  item is levelled again against the deck whenever it is listed: `known`,
-  the share of the sample's words known (learning ones too), beside
-  `firstKnown` from when it came in, and `newWords`. Bands
-  (`CATALOG_BANDS`): easy 92%+, with prep 85%+, stretch 75%+, hard below.
-- The owner's route `catalog` (owner only: titles and summaries are other
-  people's): GET every item, `?id=` one with its summary and the sample's
-  new words, most said first; POST `{ id, status: want | hidden | new }`
-  (process it, not for me). Table `chongfuxi_catalog`, made on first use.
-- Tested on a local Postgres (`pgt/catalog.mts`): bad items refused with
-  why, levels moving as words are learnt, names whole, marks, done,
-  replace, delete.
+- **Where**: a page of its own, the first row of the header's menu
+  (Catalogue, its icon a shelf of books with 看; `tab=catalog`,
+  `components/Catalog.tsx`), shown to the owner only. The view, band, order,
+  search and the book open are kept in the address (`cview`, `cband`,
+  `csort`, `cq`, `item`).
+- **Known before levelled**: an item can be in the index before it has a
+  level. 晋江文学城's library (`app/api/chongfuxi/jjwxc.ts`: its pages are
+  GB18030; `bookbase_slave.php`, 50 novels a page by score, 200 pages)
+  gives title, author, one-line pitch, tags, genre, finished or not, length
+  and score; that is all a row needs to be listed and searched.
+- **Levelled from chapter 1** (`levelNovel` in catalog.ts): the app API's
+  `novelbasicinfo` gives the cover, blurb, characters, chapters and where
+  VIP starts; `onebook.php` chapter 1 is the sample (chapter 2 too when the
+  first has under 1,500 Han characters and is free). Only the words are
+  kept (`bag`, word → count), split as the text analyser splits
+  (`wordReader` in analyse.ts), the characters' names kept whole and counted
+  as known. A novel that can't be read (locked, behind a sign-in) keeps why
+  (`level_error`) and is tried again after `RETRY_DAYS` (7).
+- **Lazily**: a row not levelled is levelled once it has stayed on screen a
+  moment (350 ms, so a fling doesn't fetch everything), up to
+  `LEVEL_AT_ONCE` (4) a request, one request at a time (POST `catalog`
+  `{ level: [ids] }`); opening one levels it too. About a second a novel.
+- **Nightly** (`crawlCatalog`; `/api/chongfuxi/catalog/crawl`, Vercel Cron
+  at 09:17 UTC, `vercel.json`; needs `CRON_SECRET`, at least 16
+  characters, or it answers 503): the next `CRAWL_PAGES` (15) library pages
+  from a cursor (`chongfuxi_catalog_crawl`, walking the 200 and starting
+  over, so scores and new books are freshened), then up to `CRAWL_LEVEL`
+  (150) of the most popular not levelled, then every cached level older
+  than `STALE_HOURS` (20) worked out again, within four minutes; each step is
+  written as it goes, so being stopped loses nothing. The page's foot says
+  when it last ran and what it did. With nothing in the index yet, "Fill it
+  now" runs a short one (POST `{ crawl: true }`).
+- **Levels move with the deck**: `known` (the share of the sample's words
+  known, learning ones too) and `new_words` are cached on the row for
+  sorting and filtering thousands, and worked out again for every item
+  listed (`relevel`), so a page always shows them as of now; `first_known`
+  keeps the first. Bands (`CATALOG_BANDS`): easy 92%+, with prep 85%+,
+  stretch 75%+, hard below.
+- **The page**: Browse / Want to read / Not for me; a search over title,
+  author, tags, genre and pitch (server side), with "Search 晋江 for …"
+  when it holds Chinese, which asks 晋江's title search (`search.php`,
+  GB18030 query) and puts what it finds in the index (`searchJj`); the
+  bands as chips with their counts (All, Easy, Prep, Stretch, Hard, Not
+  yet); Easiest / Popular / Newest; then rows of 30, more as the foot
+  comes into view: the cover (hotlinked, no referrer; else the title's
+  first character on the band's colour), title, author, genre, 完结 or
+  连载, chapters, the pitch, and the share known in its band's colour with
+  the new words under it.
+- **A book's sheet**: cover and facts; the share known on a bar marked at
+  75, 85 and 92%, with the sample's words and how many are new (and the
+  first level when it has moved); Read on 晋江 (the mobile reader,
+  `m.jjwxc.net/book2/<id>`), ♡ Want to read, Not for me (or Bring back);
+  the pitch, the blurb (four lines, More), tags, the characters counted as
+  known, and the new words of the sample, most said first, each opening
+  its word page.
+- **Routes**: `catalog` (owner): GET `?q&band&source&status&sort&offset`
+  a page (`CatalogPage`: items, counts by band, sources, the last crawl),
+  `?id=` one; POST `{ id, status }`, `{ level }`, `{ search }`,
+  `{ crawl }`. Muse's `agent/catalog` (same token) hands in items from
+  other sources with their sample text or link (up to 25 at once; 晋江
+  novels are refused, they come in by themselves), marks `{ done: [url] }`,
+  DELETE `{ urls }`; GET gives its brief and the items the owner wants.
+- **Storage** (made on first use): `chongfuxi_catalog` (an item: url,
+  source, kind, `ext_id`, title, creator, image, summary, tags, units,
+  score, `meta` jsonb with pitch, genre, finished, size, favourites,
+  vipFrom and the reader link; names, bag, tokens, chars, first_known,
+  known, new_words, known_at, level_error, levelled_at, status) and
+  `chongfuxi_catalog_crawl` (the cursor and the last run's report). Up to
+  `CATALOG_MAX` (20,000) items.
+- Tested on a local Postgres against live 晋江 (`pgt/cat3.mts`: a crawl
+  page indexed and levelled, the cursor, paging, bands, search, levelling
+  on demand, levels rising as words are learnt and the cache following,
+  marks, re-indexing keeping levels and marks, 晋江's search, Muse's
+  hand-in and removal) and in the browser at 360px, light and dark, with
+  the replies stubbed. The covers' hosts weren't reachable from the
+  session, so the fallback covers were what it saw.
+- Next: the suggestion engine (from what is wanted, read and how it went),
+  more sources through Muse (YouTube, shows), and processing a whole book
+  once one is chosen.
 
 ## Lists written by the owner's agent (Muse)
 

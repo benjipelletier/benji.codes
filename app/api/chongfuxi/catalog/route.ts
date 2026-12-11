@@ -1,34 +1,68 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { CatalogBand, CatalogQuery, CatalogSort, CatalogStatus } from "@chongfuxi/lib/api";
 import { AgentError } from "../agent";
-import { catalogDetail, listCatalog, markCatalog } from "../catalog";
+import { CATALOG_BANDS, LEVEL_AT_ONCE, catalogDetail, crawlCatalog, levelItems, listCatalog, markCatalog, searchJj } from "../catalog";
 import { loadDict } from "../dictfile";
 import { ownerOnly } from "../guard";
 import { bad, body } from "../params";
 
 export const dynamic = "force-dynamic";
+// Levelling fetches from 晋江 (two or three pages a novel, spaced out); a crawl run by hand more.
+export const maxDuration = 300;
+
+const SORTS: CatalogSort[] = ["easy", "popular", "new"];
+const STATUSES: Array<CatalogStatus | "open"> = ["open", "new", "want", "hidden", "done"];
 
 /**
- * The catalogue Muse fills (catalog.ts). Owner only: the titles and summaries
- * are other people's. GET: every item levelled now; ?id= one with its summary
- * and new words. POST { id, status: "want" | "hidden" | "new" }: the owner's mark.
+ * The catalogue (catalog.ts). Owner only: titles, blurbs and covers are other
+ * people's.
+ *
+ * GET ?q&band&source&status&sort&offset: a page, its items levelled now;
+ *   ?id= one with its blurb, names and new words.
+ * POST { id, status: "want" | "hidden" | "new" }: the owner's mark.
+ *      { level: [ids] }: level up to LEVEL_AT_ONCE items not levelled yet (scrolled to).
+ *      { search: "q" }: 晋江's title search, its results put in the index.
+ *      { crawl: true }: a short crawl now (what the nightly one does, smaller).
  */
 export async function GET(req: NextRequest) {
   const gate = await ownerOnly();
   if ("refused" in gate) return gate.refused;
-  const id = Number(req.nextUrl.searchParams.get("id"));
+  const p = req.nextUrl.searchParams;
+  const id = Number(p.get("id"));
   if (id) {
     const item = await catalogDetail(gate.sql, gate.owner, loadDict(), id);
     return item ? NextResponse.json({ item }) : NextResponse.json({ error: "not found" }, { status: 404 });
   }
-  return NextResponse.json({ items: await listCatalog(gate.sql, gate.owner, loadDict()) });
+  const band = p.get("band");
+  const sort = p.get("sort");
+  const status = p.get("status");
+  const query: CatalogQuery = {
+    q: p.get("q") ?? undefined,
+    band: band === "unlevelled" || CATALOG_BANDS.some((b) => b.key === band) ? (band as CatalogBand | "unlevelled") : undefined,
+    source: p.get("source") ?? undefined,
+    status: STATUSES.includes(status as CatalogStatus) ? (status as CatalogStatus | "open") : undefined,
+    sort: SORTS.includes(sort as CatalogSort) ? (sort as CatalogSort) : undefined,
+    offset: Number(p.get("offset")) || 0,
+  };
+  return NextResponse.json(await listCatalog(gate.sql, gate.owner, loadDict(), query));
 }
 
 export async function POST(req: NextRequest) {
   const gate = await ownerOnly();
   if ("refused" in gate) return gate.refused;
-  const b = await body<{ id?: number; status?: unknown }>(req);
-  if (!b || !Number.isInteger(b.id)) return bad("id is required");
+  const b = await body<{ id?: number; status?: unknown; level?: unknown; search?: unknown; crawl?: unknown }>(req);
+  if (!b) return bad("give a body");
   try {
+    if (Array.isArray(b.level)) {
+      const ids = b.level.map(Number).filter((x) => Number.isInteger(x) && x > 0);
+      if (!ids.length || ids.length > LEVEL_AT_ONCE) return bad(`level 1 to ${LEVEL_AT_ONCE} items`);
+      return NextResponse.json({ items: await levelItems(gate.sql, gate.owner, loadDict(), ids) });
+    }
+    if (typeof b.search === "string") return NextResponse.json(await searchJj(gate.sql, gate.owner, b.search));
+    if (b.crawl === true) {
+      return NextResponse.json({ report: await crawlCatalog(gate.sql, gate.owner, loadDict(), { pages: 2, level: 20, budget: 120_000 }) });
+    }
+    if (!Number.isInteger(b.id)) return bad("id is required");
     const ok = await markCatalog(gate.sql, gate.owner, b.id!, b.status);
     return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "not found" }, { status: 404 });
   } catch (e) {
