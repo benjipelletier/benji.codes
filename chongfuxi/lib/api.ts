@@ -1851,3 +1851,47 @@ export interface EpisodeChapterPlan {
   /** Retellings of the chapter, oldest first. */
   retells: Retell[];
 }
+
+// ------------------------------------------------------------- catalogue --
+
+/** What an item in the catalogue is: a drama or series, a YouTube channel or playlist, one video, a novel… */
+export type CatalogKind = "show" | "channel" | "video" | "novel" | "article" | "podcast" | "other";
+/** The owner's mark: not looked at yet, process it (Muse brings it into Watch), not for me, in Watch. */
+export type CatalogStatus = "new" | "want" | "hidden" | "done";
+/** Level by the share of words known: easy 92%+, with prep 85%+, stretch 75%+, hard below. */
+export type CatalogBand = "easy" | "prep" | "stretch" | "hard";
+
+/** Something to watch or read, levelled by a sample (its first episode or chapter) against the deck now. */
+export interface CatalogItem {
+  id: number;
+  url: string;
+  source: string;
+  kind: CatalogKind;
+  title: string;
+  titleEn: string | null;
+  creator: string | null;
+  image: string | null;
+  tags: string[];
+  /** Episodes, videos or chapters, when Muse said. */
+  units: number | null;
+  /** What the sample was: "Episode 1", "第1章". */
+  sample: string | null;
+  /** Words and Han characters in the sample. */
+  words: number;
+  chars: number;
+  /** Share of the sample's words known now (0–1), and when it was handed in. */
+  known: number;
+  firstKnown: number;
+  band: CatalogBand;
+  /** Distinct words in the sample not known. */
+  newWords: number;
+  status: CatalogStatus;
+  addedAt: number;
+}
+
+export interface CatalogDetail extends CatalogItem {
+  summary: string | null;
+  names: string[];
+  /** The sample's words not known, most said first. */
+  newList: Array<{ word: string; count: number; pinyin: string | null; gloss: string | null }>;
+}

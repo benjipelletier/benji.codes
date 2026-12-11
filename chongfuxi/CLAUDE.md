@@ -2140,6 +2140,38 @@ text; a new source needs its reader, a `source` value and its add form.
   stand-ins: the page reading, simplifying and splitting on their own, the
   writes against a local Postgres.
 
+## The catalogue (in progress)
+
+Things to watch or read, levelled for the owner (December 2026; the owner:
+"scroll through a whole catalogue of things that have been guesstimated
+leveled for me… later on we can build the suggestion engine"). Server only
+so far (`app/api/chongfuxi/catalog.ts`); no screen yet, and the owner has
+asked for it to be exhaustive, or at least dynamic, so the sourcing is
+still being decided (an app-side 晋江文学城 crawl with lazy levelling and a
+live search was proposed; YouTube through Muse).
+
+- Muse hands items in (same token): POST `/api/chongfuxi/agent/catalog`
+  `{ items: [{ url, source, kind, title, titleEn?, creator?, image?,
+  summary?, tags?, units?, names?, sample: { label, text? | url? } }] }`,
+  up to `CATALOG_PER_POST` (25) at once, `CATALOG_MAX` (3000) in all; the
+  url identifies an item and sending it again replaces it (its mark kept).
+  `{ done: [url] }` marks items brought into Watch; DELETE `{ urls }`. GET
+  (`?status=want`) gives the brief, the bands and every item levelled now.
+- **Only the sample's words are kept** (`bag`, word → count; never the
+  text), split as the text analyser splits (`wordReader` in analyse.ts;
+  `names`, a novel's characters, kept whole and counted as known), so each
+  item is levelled again against the deck whenever it is listed: `known`,
+  the share of the sample's words known (learning ones too), beside
+  `firstKnown` from when it came in, and `newWords`. Bands
+  (`CATALOG_BANDS`): easy 92%+, with prep 85%+, stretch 75%+, hard below.
+- The owner's route `catalog` (owner only: titles and summaries are other
+  people's): GET every item, `?id=` one with its summary and the sample's
+  new words, most said first; POST `{ id, status: want | hidden | new }`
+  (process it, not for me). Table `chongfuxi_catalog`, made on first use.
+- Tested on a local Postgres (`pgt/catalog.mts`): bad items refused with
+  why, levels moving as words are learnt, names whole, marks, done,
+  replace, delete.
+
 ## Lists written by the owner's agent (Muse)
 
 The owner's agent writes word lists through `/api/chongfuxi/agent/lists`

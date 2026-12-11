@@ -39,6 +39,42 @@ const UNLOCK_WEIGHT = 4;
 
 const HSK_LEVELS = ["1", "2", "3", "4", "5", "6", "7-9"];
 
+/**
+ * The analyser's splitting and its idea of known, without a text: for keeping
+ * a sample's words alone (the catalogue) and measuring them again later as
+ * the deck grows. A word is known as `analyse` counts it (learning words
+ * too): known, or made of known words.
+ */
+export async function wordReader(sql: Sql, owner: string, dict: Dict) {
+  const rows = await wordStanding(sql, owner);
+  const universe = new Set(rows.map((r) => r.word));
+  const unlock = makeUnlock(new Set(rows.filter((r) => r.known).map((r) => r.word)), universe, loadHeadwords(), await loadWholeWords(sql, owner));
+  const vocab = dict.headwords(SPLIT_MAX);
+  for (const w of universe) if ([...w].length <= SPLIT_MAX) vocab.add(w);
+  const context = { charReadings: dict.readings as Map<string, Set<string>>, vocab, maxLen: SPLIT_MAX };
+  const known = new Map<string, boolean>();
+  return {
+    /** The text's words in order, as `analyse` splits them; `names` (a novel's characters) kept whole. */
+    split: (text: string, names: string[] = []): string[] => {
+      const added = names.filter((n) => [...n].length <= SPLIT_MAX && !vocab.has(n));
+      for (const n of added) vocab.add(n);
+      try {
+        return text
+          .split(/\n+/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .flatMap((line) => splitSentences(line).flatMap((zh) => segmentByDictionary(zh, context).words));
+      } finally {
+        for (const n of added) vocab.delete(n);
+      }
+    },
+    known: (w: string): boolean => {
+      if (!known.has(w)) known.set(w, !unlock.blockersOf([w]).length);
+      return known.get(w)!;
+    },
+  };
+}
+
 /** Analyse a text: nothing is written. */
 export async function analyse(
   sql: Sql,
