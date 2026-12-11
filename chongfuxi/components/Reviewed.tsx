@@ -21,14 +21,17 @@ export interface Answered {
   days: number | null | undefined;
   /** Words whose cards lapsed from being tapped in this (forgotten) sentence, once the server says. */
   lapsed?: string[];
+  /** The answer locked this sentence: it sleeps until a word in it is learnt, whatever `days` says. */
+  locked?: boolean;
 }
 
 const KIND = { read: "Read", produce: "Recall", sentence: "Sentence" } as const;
 
-const comesBack = (days: number | null | undefined) =>
-  days === undefined ? "Still being sent." : days === null ? "Retired." : `Back in ${span(days)}.`;
+const comesBack = (days: number | null | undefined, locked?: boolean) =>
+  days === undefined ? "Still being sent." : locked ? "Locked until its new word is in your deck." : days === null ? "Retired." : `Back in ${span(days)}.`;
 
-const back = (days: number | null | undefined) => (days === undefined ? "" : days === null ? "retired" : span(days));
+const back = (days: number | null | undefined, locked?: boolean) =>
+  days === undefined ? "" : locked ? "locked" : days === null ? "retired" : span(days);
 
 export function ReviewedSheet({
   log,
@@ -89,7 +92,7 @@ function AnsweredRow({
         <i className={`cf-bubble${a.grade === "forgot" ? " is-forgot" : ""}`} aria-label={a.grade === "good" ? "Got it" : "Forgot"} />
         <span className={`cf-answered-title${word ? " is-word" : ""}`}>{title}</span>
         <span className="cf-answered-kind">{KIND[a.card.kind]}</span>
-        <span className="cf-answered-back">{back(a.days)}</span>
+        <span className="cf-answered-back">{back(a.days, a.locked)}</span>
       </button>
       {open && (
         <div className="cf-answered-body">
@@ -123,7 +126,7 @@ function AnsweredRow({
             </div>
           )}
           <p className="cf-answered-status">
-            <span className={`cf-answered-said is-${a.grade}`}>{a.grade === "good" ? "Got it" : "Forgot"}</span> · {comesBack(a.days)}
+            <span className={`cf-answered-said is-${a.grade}`}>{a.grade === "good" ? "Got it" : "Forgot"}</span> · {comesBack(a.days, a.locked)}
             {/* Only the latest answer can be taken back: nothing after it depends on it. */}
             {onUndo && (
               <button className="cf-link" onClick={onUndo} disabled={undoing}>

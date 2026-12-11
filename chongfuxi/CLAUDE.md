@@ -1873,7 +1873,11 @@ every `makeUnlock` as `whole`: it must be known itself, see-through or not.
 No card lapses for it; the answer locks the sentences holding it
 (`lockFor`, its sentence too, its card suspended as for any relock), and the
 receipt has a row for it, "not in your deck · locks 14 sentences", under
-the lapsed words'. Undo drops the marks that answer made and opens the
+the lapsed words'. The sentence's own line then reads "3d → locked" with no
+bar and no "shorter" chip (`lockedBy` on the result, the words keeping it
+locked; the look-back list says "locked" too): it read "→ 1d", and the
+owner asked whether it was locked at all. The card keeps the due date the
+answer gave it, so it is due as soon as the word joins the deck. Undo drops the marks that answer made and opens the
 sentences again (`unmarkFor`). Adding the word to the deck unlocks them as
 for any blocker. Tested on a local Postgres (`learnWhole`'s cases, the lock,
 a full recompute keeping it, Undo, learning the word) and the receipt in the

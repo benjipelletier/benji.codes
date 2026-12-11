@@ -920,6 +920,7 @@ const NOTHING: ReviewResult = {
   firstSeen: [],
   lapses: [],
   whole: [],
+  lockedBy: [],
   revivedSentences: [],
   recallIn: null,
 };
@@ -1235,6 +1236,12 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
   await sql.transaction(statements);
   // Their sentences lock now (this one too), as for any word not known.
   const locked = await lockFor(sql, owner, whole, at);
+  // That locks this sentence too: its card sleeps until the words are learnt.
+  const [lockedBy] = whole.length
+    ? ((await sql`
+        select blockers from chongfuxi_sentence where owner_email = ${owner} and id = ${card.sentence_id}
+      `) as unknown as Array<{ blockers: string[] }>)
+    : [];
 
   return {
     duplicate: false,
@@ -1255,6 +1262,7 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
       days: Math.max(1, Math.round((l.after.due - at) / DAY_MS)),
     })),
     whole: locked,
+    lockedBy: lockedBy?.blockers ?? [],
     revivedSentences: back.map((b) => b.zh),
     recallIn,
   };

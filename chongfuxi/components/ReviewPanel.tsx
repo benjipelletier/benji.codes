@@ -85,6 +85,8 @@ interface Receipt {
    * the sentences it now locks, its characters left alone.
    */
   words: Array<{ word: string; was: number | null; days: number | null; locks?: number }>;
+  /** The answer locked this sentence (a word in it to be learnt whole): the words keeping it locked. */
+  lockedBy?: string[];
   /** Drawn at once from the card's own intervals, before the server has answered (or while answers wait to be sent). */
   pending?: boolean;
 }
@@ -115,8 +117,10 @@ function pendingReceipt(card: SessionCard, grade: Grade, id: string, tapped: str
 function receiptOf(card: SessionCard, grade: Grade, r: ReviewResult, id: string, streak: number): Receipt {
   const good = grade === "good";
   const chips: Chip[] = [];
+  // A sentence the answer locked sleeps until its words are learnt: its new wait means nothing yet.
+  const lockedBy = r.lockedBy ?? [];
 
-  if (r.was !== null && r.days !== null) {
+  if (r.was !== null && r.days !== null && !lockedBy.length) {
     const ratio = r.days / r.was;
     if (ratio >= 1.05) chips.push({ n: `×${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}`, label: "longer", tone: "up" });
     else if (ratio <= 0.95) chips.push({ n: `−${Math.round((1 - ratio) * 100)}%`, label: "shorter", tone: "down" });
@@ -153,6 +157,7 @@ function receiptOf(card: SessionCard, grade: Grade, r: ReviewResult, id: string,
     days: r.retired ? null : r.days,
     chips,
     words: rows.slice(0, WORD_ROWS),
+    lockedBy: lockedBy.length ? lockedBy : undefined,
   };
 }
 
@@ -206,7 +211,8 @@ function ReceiptWord({ w, pending }: { w: Receipt["words"][number]; pending?: bo
 
 function ReceiptStrip({ r, onUndo, undoing }: { r: Receipt; onUndo?: () => void; undoing: boolean }) {
   const from = onMeter(r.was);
-  const to = r.days === null ? 1 : onMeter(r.days);
+  const locked = r.lockedBy?.length ? r.lockedBy : null;
+  const to = locked ? 0 : r.days === null ? 1 : onMeter(r.days);
   return (
     // Keyed by the answer (and whether it is the server's yet), so each one plays in afresh.
     <section
@@ -221,14 +227,20 @@ function ReceiptStrip({ r, onUndo, undoing }: { r: Receipt; onUndo?: () => void;
           className="cf-meter"
           style={{ "--from": `${from * 100}%`, "--to": `${to * 100}%` } as React.CSSProperties}
           role="img"
-          aria-label={r.days === null ? "Retired" : `Back in ${span(r.days)}${r.was === null ? "" : `, was ${span(r.was)}`}`}
+          aria-label={
+            locked
+              ? `Locked until ${locked.join(", ")} ${locked.length === 1 ? "is" : "are"} in your deck`
+              : r.days === null
+                ? "Retired"
+                : `Back in ${span(r.days)}${r.was === null ? "" : `, was ${span(r.was)}`}`
+          }
         >
-          <i className="cf-meter-fill" />
+          {!locked && <i className="cf-meter-fill" />}
           {r.was !== null && <i className="cf-meter-was" />}
         </div>
         <span className="cf-receipt-span">
           {r.pending ? "" : r.was === null ? "new " : `${span(r.was)} `}
-          <em>→</em> <b>{r.days === null ? "retired" : span(r.days)}</b>
+          <em>→</em> <b>{locked ? "locked" : r.days === null ? "retired" : span(r.days)}</b>
         </span>
         {onUndo && (
           <button className="cf-undo" disabled={undoing} onClick={onUndo} aria-label={`Undo: answer ${r.title} again`}>
@@ -835,7 +847,7 @@ export function Session({
         outbox.remove(input.id);
         // Only onto its own receipt: a later answer's (drawn at once) is left alone.
         if (!result.duplicate) setLast((cur) => (cur && cur.id !== input.id ? cur : receiptOf(shown, input.grade, result, input.id, run)));
-        setLog((l) => l.map((a) => (a.id === input.id ? { ...a, days: result.retired ? null : result.days, lapsed: result.lapsed } : a)));
+        setLog((l) => l.map((a) => (a.id === input.id ? { ...a, days: result.retired ? null : result.days, lapsed: result.lapsed, locked: (result.lockedBy ?? []).length > 0 } : a)));
         refresh();
       } catch (e) {
         // 409: the card had already left the queue (answered on another device). Nothing to resend.

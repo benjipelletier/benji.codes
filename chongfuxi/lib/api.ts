@@ -729,6 +729,12 @@ export interface ReviewResult {
    * many sentences they lock. Their characters don't lapse.
    */
   whole: Array<{ word: string; sentences: number }>;
+  /**
+   * A sentence the answer locked (a word in it now to be learnt whole): the
+   * words keeping it locked. Its card sleeps until they are in the deck, so
+   * `days` is when it would be due, not when it comes back. Empty otherwise.
+   */
+  lockedBy: string[];
   /** The sentences brought back, as written. */
   revivedSentences: string[];
   /** If a Recall card opened: days until it is due, 0 for at once. */
