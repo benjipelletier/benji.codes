@@ -14,6 +14,7 @@ import * as aidefs from "@chongfuxi/lib/aidefs";
 import * as back from "@chongfuxi/lib/back";
 import * as outbox from "@chongfuxi/lib/outbox";
 import * as wordpage from "@chongfuxi/lib/wordpage";
+import { hush, saySentence } from "@chongfuxi/lib/speak";
 
 export interface Shell {
   /** Where the deck stands; null until the server has answered. */
@@ -493,6 +494,37 @@ export function HskTags({ hsk }: { hsk: WordInfo["hsk"] }) {
       {hsk.old && <span className={`cf-tag cf-hsk cf-level is-l${hsk.old}`}>HSK {hsk.old}</span>}
       {hsk.v3 && <span className={`cf-tag cf-hsk cf-level is-l${hsk.v3.split("-")[0]}`}>HSK 3.0: {hsk.v3.replace("-", "–")}</span>}
     </>
+  );
+}
+
+/**
+ * ▶ for a sentence: said in a natural voice (lib/speak.ts), or the phone's
+ * when none is set up. Tapped while it speaks, it stops.
+ */
+export function SpeakButton({ id, text }: { id: number; text: string }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => () => hush(), [id]);
+  return (
+    <button
+      className={`cf-say${on ? " is-on" : ""}`}
+      aria-label={on ? "Stop" : "Hear it"}
+      aria-pressed={on}
+      onClick={() => {
+        if (on) {
+          hush();
+          setOn(false);
+          return;
+        }
+        setOn(true);
+        void saySentence(id, text).finally(() => setOn(false));
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" />
+        <path className="cf-say-wave" d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+        <path className="cf-say-wave is-far" d="M18.2 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      </svg>
+    </button>
   );
 }
 

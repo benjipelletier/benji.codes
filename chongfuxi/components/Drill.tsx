@@ -9,23 +9,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DrillCard } from "@chongfuxi/lib/api";
 import * as wordpage from "@chongfuxi/lib/wordpage";
+import { say } from "@chongfuxi/lib/speak";
 
-/** The phone's zh-CN voice, if it has one; silent otherwise. */
-export function say(text: string) {
-  try {
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "zh-CN";
-    const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith("zh"));
-    if (voice) u.voice = voice;
-    u.rate = 0.9;
-    synth.speak(u);
-  } catch {
-    // No voice: it goes on silently.
-  }
-}
+/** The phone's zh-CN voice (in lib/speak.ts; kept here for the screens importing it). */
+export { say };
 
 const SHAPE: Record<DrillCard["type"], string> = {
   flip: "Card",

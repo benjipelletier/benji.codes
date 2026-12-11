@@ -1450,6 +1450,30 @@ the design was silent and are still to be confirmed.
   not in the deck (孩子们) passes the lapse to the deck words inside it,
   unless it is a dictionary word to learn whole (支出; see Unlock rules,
   Words learnt whole): then no card lapses and its sentences lock.
+- **Heard aloud** (December 2026; the owner: "add audio support for
+  sentence cards. Natural voice saying them"): a round ▶ in Sentence green
+  beside the translation on a sentence card's back (never the front, where
+  it would read the card for you) and on a sentence's page (`SpeakButton` in
+  `shared.tsx`); tapped again while it speaks, it stops. The sentence is
+  said by Google Cloud Text-to-Speech's Mandarin Chirp 3 HD voice
+  (`app/api/chongfuxi/tts.ts`, route `audio`, GET `?sentence=<id>`, owner
+  only, as a first hearing costs money): by id, so only the corpus's own
+  text is ever sent, once per sentence and voice, the MP3 kept in
+  `chongfuxi_audio` (made on first use; a failure isn't kept), so every
+  later hearing is free. The client (`lib/speak.ts`) fetches a sentence
+  card's recording while its front is read, so ▶ plays at once, and keeps
+  the last 40 as blobs. With no key set (503), offline, signed out or on
+  any failure, the phone's own zh-CN voice says it instead (`say`, the
+  voice the speed round and drills already used). Config:
+  `CHONGFUXI_TTS_KEY` (a Google Cloud API key with the Text-to-Speech API
+  enabled; `GOOGLE_TTS_API_KEY` also read), `CHONGFUXI_TTS_VOICE` (default
+  `cmn-CN-Chirp3-HD-Aoede`; any Cloud TTS voice name, its language taken
+  from it; a new voice is asked anew) and `CHONGFUXI_TTS_RATE` (0.5 to 2).
+  About 15 characters a sentence: all 39k would be about 600k characters.
+  Tested with Google stood in for (`pgt/tts1.mts`: caching, a second voice,
+  the rate, no key, a service error, by id) and in the browser at 360px,
+  light and dark, both with a recording and with the phone's voice; not
+  yet with a real key.
 - **Forgetting a word** brings back the sentence it was shown in, if retired,
   and one other retired sentence that has it.
 - **Passing a sentence** counts an exposure for its words and moves no word's

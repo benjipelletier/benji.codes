@@ -41,7 +41,8 @@ import { CardAnswers } from "./Notes";
 import { RecapSheet, worthRecap, type SessionReport } from "./Recap";
 import { RescueHook } from "./Rescue";
 import { SynonymContrast } from "./Synonyms";
-import { Loading, AiPill, AiTag, DefineButton, History, HskTags, LongkuTag, PlecoTile, aiDefined, SentenceText, Sheet, Waiting, Word, fmt, message, span, useBackLayer, type Shell } from "./shared";
+import { Loading, AiPill, AiTag, DefineButton, History, HskTags, LongkuTag, PlecoTile, aiDefined, SentenceText, Sheet, SpeakButton, Waiting, Word, fmt, message, span, useBackLayer, type Shell } from "./shared";
+import { loadSentence } from "@chongfuxi/lib/speak";
 
 /** Answers still on their way that the server may not know about yet. */
 const IN_FLIGHT = 20;
@@ -726,6 +727,11 @@ export function Session({
   const revealedAt = useRef<number | null>(null);
 
   const card = queue[0] ?? null;
+  // A sentence card's recording, fetched while its front is read, so ▶ on the back plays at once.
+  const sayId = card?.kind === "sentence" && canWrite ? (card.sentence?.id ?? null) : null;
+  useEffect(() => {
+    if (sayId !== null) void loadSentence(sayId);
+  }, [sayId]);
   useEffect(() => {
     looked.current = new Set();
   }, [card?.id]);
@@ -1333,7 +1339,10 @@ export function Session({
               </p>
               {revealed && (
                 <div className="cf-back">
-                  {card.sentence.en && <p className="cf-card-en">{card.sentence.en}</p>}
+                  <div className="cf-card-say">
+                    <SpeakButton id={card.sentence.id} text={card.sentence.zh} />
+                    {card.sentence.en && <p className="cf-card-en">{card.sentence.en}</p>}
+                  </div>
                   {tapped && (
                     <>
                       <p className="cf-muted">Which words tripped you? Tap them and they&apos;ll come back sooner.</p>

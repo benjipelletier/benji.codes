@@ -15,7 +15,7 @@ import { get, send } from "@chongfuxi/lib/client";
 import { displayPinyin } from "@chongfuxi/lib/hanzi";
 import { BlockerSheet, UnlockPage, type Blockers } from "./UnlockPanel";
 import * as wordpage from "@chongfuxi/lib/wordpage";
-import { Loading, AiPill, BackStep, History, PlecoTile, Sheet, fmt, message, piecesOf, useBackLayer, type Piece, type Shell } from "./shared";
+import { Loading, AiPill, BackStep, History, PlecoTile, Sheet, SpeakButton, fmt, message, piecesOf, useBackLayer, type Piece, type Shell } from "./shared";
 
 type Show = "readable" | "one" | "locked";
 const PAGE = 40;
@@ -468,7 +468,10 @@ function SentenceSheet({
                 </span>
               ))}
             </p>
-            {d.sentence.en && <p className="cf-sheet-en">{d.sentence.en}</p>}
+            <div className="cf-card-say">
+              <SpeakButton id={d.sentence.id} text={d.sentence.zh} />
+              {d.sentence.en && <p className="cf-sheet-en">{d.sentence.en}</p>}
+            </div>
             {shell.canWrite && (
               <SplitEditor
                 sentence={d.sentence}

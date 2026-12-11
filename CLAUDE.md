@@ -101,6 +101,9 @@ on the landing page. All seven current projects are enabled.
   a PDF, a 晋江 novel), keeping only the words and how often each is said,
   never the text, served only to the owner. PDFs are read with
   [unpdf](https://github.com/unjs/unpdf) (MIT).
+- **chongfuxi** has its owner's sentences said by Google Cloud Text-to-Speech
+  (`app/api/chongfuxi/tts.ts`, `CHONGFUXI_TTS_KEY`) and keeps the MP3s in its
+  store, served only to the owner.
 - **chongfuxi** keeps drama subtitles its owner's agent hands in
   (`app/api/chongfuxi/episodes.ts`) for the owner's study; they are served
   only to the owner, never publicly.
