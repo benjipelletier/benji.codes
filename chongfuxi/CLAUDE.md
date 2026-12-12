@@ -1911,6 +1911,34 @@ for any blocker. Tested on a local Postgres (`learnWhole`'s cases, the lock,
 a full recompute keeping it, Undo, learning the word) and the receipt in the
 browser at 360px.
 
+**The other side: words read cleanly, offered** (December 2026; the owner:
+"if there is a word that isn't in my deck but I get the sentence fully it
+should pop up as a suggestion … for me to add"). Got it on a sentence card
+lists under its receipt up to `ADDABLE_MAX` (3) words of the sentence that
+aren't in the deck: each with its pinyin and meaning (CC-CEDICT), a tap on
+it opening its page, and + Add (`word` POST `{ word, action: "add", from:
+"sentence" }`, one addition of source `sentence`, "from a sentence" in the
+daily count), then "✓ Added" with Undo (`AddableWord` in ReviewPanel.tsx;
+`addable` on `ReviewResult`). The words are found as Pleco's reader finds
+them, since the decks often cut a word into its characters (the owner's
+example, 目前，我妹妹在一家超市当收银员。, had 收 银 员 as three pieces):
+from each piece, the most neighbouring pieces that join into a headword of
+up to 8 characters, pieces joining only where they touch in the sentence's
+text, since the token rows leave punctuation out (`wordsAcross` in
+review.ts). Of those, offered are the ones `learnWhole` takes (what a tap
+on Forgot would lock: not a deck word or a name, nor built on a deck word
+of two or more characters), less a number or 这/那 and one character
+(`COUNTED`: 一家 there is one supermarket, not "the whole family") and two
+characters one of which is a grammar word or numeral (`leansOnGrammar` in
+lib/unlock.ts: 成了, 吃的, 把手, 在旁, the joins that were nearly all noise
+when real chapters were cut into characters; real words such as 下车 and
+认出 go with them, read from their parts anyway). Forgot offers nothing.
+Tested on a local Postgres (`pgt/addable.mts`: 收银员 offered from three
+pieces with its reading and meaning, deck words and 一家 not, not across a
+comma, nothing on Forgot, the addition's source, and not once 收银 is in
+the deck), over four 晋江 chapters cut into characters for the noise, and in
+the browser at 360px, light and dark (add, Undo, no sideways scroll).
+
 ## Storage
 
 `sql/001_init.sql`, applied by `scripts/migrate.mjs`. Every row carries

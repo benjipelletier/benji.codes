@@ -10,7 +10,7 @@ import { SUSPENDED_WORD, ensureSuspendedSentences } from "./suspended";
 import type { Sql } from "./db";
 import { dictEntry, loadHeadwords } from "./headwords";
 import { ensureWholeWords, lockFor, unmarkFor } from "./wholewords";
-import { learnWhole } from "@chongfuxi/lib/unlock";
+import { leansOnGrammar, learnWhole } from "@chongfuxi/lib/unlock";
 import { notTheseFor } from "./saidinstead";
 import type {
   DailyKind,
@@ -905,6 +905,52 @@ interface Snapshot extends Schedule {
   retired?: boolean;
 }
 
+/** Words not in the deck offered on a sentence read cleanly, at most. */
+export const ADDABLE_MAX = 3;
+const HAN_WORD = /^\p{Script=Han}+$/u;
+/**
+ * A number or a 这/那 and one character after it: in a sentence nearly always
+ * the two words (一家 超市 is one supermarket, not "the whole family"), so
+ * never offered.
+ */
+const COUNTED = /^[零〇一二三四五六七八九十百千万两半第几这那哪每某各]\p{Script=Han}$/u;
+
+/**
+ * The dictionary words of two or more characters in a sentence's pieces, as a
+ * reader would see them: from each piece, the most pieces that join into a
+ * headword (up to 8 characters), then on past them. A piece that is a
+ * headword alone counts too. Pieces join only where they touch in `text`
+ * (the token rows leave punctuation out: 一，家 is never 一家). Each once, in
+ * order.
+ */
+export function wordsAcross(pieces: string[], headwords: ReadonlySet<string>, text: string = pieces.join("")): string[] {
+  // Where each piece sits in the text, to tell which pieces touch.
+  const starts: number[] = [];
+  let from = 0;
+  for (const p of pieces) {
+    const at = text.indexOf(p, from);
+    starts.push(at);
+    if (at >= 0) from = at + p.length;
+  }
+  const touches = (j: number) => starts[j] >= 0 && starts[j - 1] >= 0 && starts[j - 1] + pieces[j - 1].length === starts[j];
+  const found: string[] = [];
+  for (let i = 0; i < pieces.length; ) {
+    let end = -1;
+    let joined = "";
+    for (let j = i; j < pieces.length && HAN_WORD.test(pieces[j]) && (j === i || touches(j)); j++) {
+      joined += pieces[j];
+      if ([...joined].length > 8) break;
+      if ([...joined].length >= 2 && headwords.has(joined)) end = j;
+    }
+    if (end >= 0) {
+      const w = pieces.slice(i, end + 1).join("");
+      if (!found.includes(w)) found.push(w);
+      i = end + 1;
+    } else i++;
+  }
+  return found;
+}
+
 const NOTHING: ReviewResult = {
   duplicate: false,
   days: null,
@@ -921,6 +967,7 @@ const NOTHING: ReviewResult = {
   lapses: [],
   whole: [],
   lockedBy: [],
+  addable: [],
   revivedSentences: [],
   recallIn: null,
 };
@@ -991,6 +1038,8 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
   const lapses: Array<{ word: string; card: CardRow; after: Schedule }> = [];
   /** Tapped words to be learnt whole from now on (see wholewords.ts). */
   let whole: string[] = [];
+  /** Words of a sentence read cleanly that aren't in the deck but are words to learn of their own: offered to add. */
+  let addable: ReviewResult["addable"] = [];
   // For the receipt.
   let cleanReads: ReviewResult["cleanReads"] = null;
   let recallIn: number | null = null;
@@ -1044,6 +1093,35 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
         const other = await retiredWith(sql, owner, l.word, card.sentence_id!, [...revive]);
         if (other !== null) revive.add(other);
       }
+    }
+
+    if (good) {
+      // Read cleanly, so its words were followed, those not in the deck too.
+      // The ones a tap on Forgot would lock (a dictionary word of its own,
+      // read from its characters: 收银员, 支出) are worth adding: offered on
+      // the receipt (the owner's ask, the other side of learning words whole).
+      // The decks often cut a word into its characters (当 收 银 员), so the
+      // words are found as Pleco finds them: the longest headword over
+      // neighbouring pieces, left to right.
+      const headwords = loadHeadwords();
+      const [said] = (await sql`
+        select zh from chongfuxi_sentence where owner_email = ${owner} and id = ${card.sentence_id}
+      `) as unknown as Array<{ zh: string }>;
+      const words = wordsAcross(tokens.map((t) => t.word), headwords, said?.zh);
+      const rows = words.length
+        ? ((await sql`
+            select word from chongfuxi_word
+            where owner_email = ${owner} and status in ('deck', 'name') and word = any(${piecesOf(words)}::text[])
+          `) as unknown as Array<{ word: string }>)
+        : [];
+      const deck = new Set(rows.map((d) => d.word));
+      addable = words
+        .filter((w) => !COUNTED.test(w) && !leansOnGrammar(w) && learnWhole(w, deck, headwords))
+        .slice(0, ADDABLE_MAX)
+        .map((word) => {
+          const d = dictEntry(word);
+          return { word, pinyin: d?.p ?? null, gloss: d?.gloss ?? null };
+        });
     }
 
     // Reading a sentence is seeing its words in context — except the ones that tripped.
@@ -1263,6 +1341,7 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
     })),
     whole: locked,
     lockedBy: lockedBy?.blockers ?? [],
+    addable,
     revivedSentences: back.map((b) => b.zh),
     recallIn,
   };

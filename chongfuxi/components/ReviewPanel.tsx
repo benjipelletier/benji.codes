@@ -90,6 +90,8 @@ interface Receipt {
   lockedBy?: string[];
   /** Drawn at once from the card's own intervals, before the server has answered (or while answers wait to be sent). */
   pending?: boolean;
+  /** A sentence read cleanly: its words not in the deck, offered to add. */
+  addable?: NonNullable<ReviewResult["addable"]>;
 }
 
 /** Tapped words given a row of their own under a sentence's receipt; any more are counted in a chip. */
@@ -159,6 +161,7 @@ function receiptOf(card: SessionCard, grade: Grade, r: ReviewResult, id: string,
     chips,
     words: rows.slice(0, WORD_ROWS),
     lockedBy: lockedBy.length ? lockedBy : undefined,
+    addable: good && r.addable?.length ? r.addable : undefined,
   };
 }
 
@@ -210,7 +213,59 @@ function ReceiptWord({ w, pending }: { w: Receipt["words"][number]; pending?: bo
   );
 }
 
-function ReceiptStrip({ r, onUndo, undoing }: { r: Receipt; onUndo?: () => void; undoing: boolean }) {
+/**
+ * A word of a sentence just read cleanly that isn't in the deck (收银员, read
+ * from 收 银 员): + Add puts it in, as from its page; then Undo.
+ */
+function AddableWord({ w, onAdded }: { w: NonNullable<Receipt["addable"]>[number]; onAdded?: () => void }) {
+  const [added, setAdded] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const act = async (undo: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (undo && added !== null) {
+        await send(`additions/${added}`, { action: "undo" });
+        setAdded(null);
+      } else {
+        const r = await send<{ id: number | null }>("word", { word: w.word, action: "add", from: "sentence" });
+        setAdded(r.id ?? 0);
+      }
+      onAdded?.();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className={`cf-receipt-add${added !== null ? " is-added" : ""}`}>
+      <button className="cf-receipt-add-word" onClick={() => wordpage.openWordPage(w.word)} aria-label={`${w.word}: open its page`}>
+        <b className="cf-zh">{w.word}</b>
+        {w.pinyin && <span>{displayPinyin(w.pinyin)}</span>}
+        {w.gloss && <small>{w.gloss}</small>}
+      </button>
+      {added !== null ? (
+        <span className="cf-receipt-added">
+          ✓ Added
+          {added > 0 && (
+            <button className="cf-link" disabled={busy} onClick={() => void act(true)}>
+              Undo
+            </button>
+          )}
+        </span>
+      ) : (
+        <button className="cf-link" disabled={busy} onClick={() => void act(false)}>
+          {busy ? "Adding…" : "+ Add"}
+        </button>
+      )}
+      {error && <span className="cf-error">{error}</span>}
+    </li>
+  );
+}
+
+function ReceiptStrip({ r, onUndo, undoing, onAdded }: { r: Receipt; onUndo?: () => void; undoing: boolean; onAdded?: () => void }) {
   const from = onMeter(r.was);
   const locked = r.lockedBy?.length ? r.lockedBy : null;
   const to = locked ? 0 : r.days === null ? 1 : onMeter(r.days);
@@ -265,6 +320,13 @@ function ReceiptStrip({ r, onUndo, undoing }: { r: Receipt; onUndo?: () => void;
             <li key={`${c.n} ${c.label}`} className={c.tone ? `is-${c.tone}` : undefined} style={{ animationDelay: `${120 + i * 60}ms` }}>
               <b>{c.n}</b> {c.label}
             </li>
+          ))}
+        </ul>
+      )}
+      {r.addable && onAdded && (
+        <ul className="cf-receipt-adds" aria-label="Words you read that aren't in your deck">
+          {r.addable.map((w) => (
+            <AddableWord key={w.word} w={w} onAdded={onAdded} />
           ))}
         </ul>
       )}
@@ -1512,7 +1574,7 @@ export function Session({
 
       {/* What the last answer changed. */}
       {last && !suspended && (
-        <ReceiptStrip r={last} undoing={undoing} onUndo={canWrite && latest.current?.id === last.id ? undo : undefined} />
+        <ReceiptStrip r={last} undoing={undoing} onUndo={canWrite && latest.current?.id === last.id ? undo : undefined} onAdded={canWrite ? refresh : undefined} />
       )}
 
       {/* The answer, at the foot of the screen, under the thumb. */}

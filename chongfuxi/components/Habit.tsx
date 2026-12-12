@@ -139,6 +139,7 @@ export function HabitPill({ shell }: { shell: Shell }) {
 function sourceLabel(source: string): string {
   if (source === "anki") return "from Pleco";
   if (source === "page") return "from its page";
+  if (source === "sentence") return "from a sentence";
   if (source === "longku") return "from 龙库";
   if (source.startsWith("list:")) return `from ${source.slice(5).split("/").pop()}`;
   if (source.startsWith("lookup:")) return "from Look up";

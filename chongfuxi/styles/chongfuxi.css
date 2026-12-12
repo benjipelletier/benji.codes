@@ -16513,3 +16513,82 @@ button.cf-how-text {
 @media (prefers-reduced-motion: reduce) {
   .cf-say.is-on .cf-say-wave { animation: none; }
 }
+
+/* A sentence read cleanly: its words not in the deck (收银员, read from 收 银 员), each with + Add. */
+.cf-receipt:has(.cf-receipt-adds) {
+  /* The words' meanings are cut short rather than widening the receipt. */
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cf-receipt-adds {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--cf-rule);
+}
+
+.cf-receipt-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cf-receipt-add-word {
+  min-width: 0;
+  min-height: 36px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cf-ink);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cf-receipt-add-word b {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cf-receipt-add-word span {
+  font-size: 13px;
+  color: var(--cf-ink-soft);
+}
+
+.cf-receipt-add-word small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--cf-ink-faint);
+}
+
+.cf-receipt-add .cf-link {
+  flex: none;
+  min-height: 36px;
+}
+
+.cf-receipt-added {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cf-sentence);
+}
+
+.cf-receipt-add .cf-error {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}

@@ -379,7 +379,10 @@ export async function addList(
  * Put one word in the deck from its page: a word of a list, a name, or any
  * dictionary word. One addition, source "page", kept or undone like any other.
  */
-export async function addFromPage(sql: Sql, owner: string, word: string, dict: Dict, at = Date.now()) {
+/** Where a word was added from in the app: its page, or a sentence read cleanly (the receipt's offer). */
+export type AddedFrom = "page" | "sentence";
+
+export async function addFromPage(sql: Sql, owner: string, word: string, dict: Dict, at = Date.now(), from: AddedFrom = "page") {
   if (!/^[\u3400-\u9fff]{1,8}$/.test(word)) throw new AdditionError("Only a Chinese word can go in the deck.");
   const [row] = (await sql`
     select status from chongfuxi_word where owner_email = ${owner} and word = ${word}
@@ -388,7 +391,7 @@ export async function addFromPage(sql: Sql, owner: string, word: string, dict: D
   if (!row && !definitionsFor(dict, word, null, null).length) {
     throw new AdditionError(`${word} isn't a dictionary word, so it has no definition to put on a card.`);
   }
-  return addWords(sql, owner, "page", [word], dict, at);
+  return addWords(sql, owner, from, [word], dict, at);
 }
 
 /**

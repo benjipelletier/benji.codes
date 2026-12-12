@@ -24,6 +24,16 @@ const SEE_THROUGH = new Set(
 );
 const NUMERAL = /^[零〇一二三四五六七八九十百千万亿两半第几]+$/u;
 
+/**
+ * A word of two characters, one a grammar word or numeral (成了, 吃的, 把手,
+ * 下车): read from its parts, and too often two words side by side, so the
+ * receipt never offers it (review.ts, `addable`).
+ */
+export function leansOnGrammar(word: string): boolean {
+  const c = [...word];
+  return c.length === 2 && c.some((x) => SEE_THROUGH.has(x) || NUMERAL.test(x));
+}
+
 /** Whether a word reads by its parts even though the dictionary lists it (see above). */
 export function seeThrough(word: string, known: ReadonlySet<string>): boolean {
   const c = [...word];

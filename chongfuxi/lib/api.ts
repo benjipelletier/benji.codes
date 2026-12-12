@@ -735,6 +735,12 @@ export interface ReviewResult {
    * `days` is when it would be due, not when it comes back. Empty otherwise.
    */
   lockedBy: string[];
+  /**
+   * A sentence read cleanly: its words not in the deck that are words of
+   * their own, read from their characters (收银员): offered to add, as a tap
+   * on Forgot would have locked them. At most `ADDABLE_MAX` (3).
+   */
+  addable?: Array<{ word: string; pinyin: string | null; gloss: string | null }>;
   /** The sentences brought back, as written. */
   revivedSentences: string[];
   /** If a Recall card opened: days until it is due, 0 for at once. */
