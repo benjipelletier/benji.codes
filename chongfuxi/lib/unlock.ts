@@ -52,10 +52,11 @@ export function seeThrough(word: string, known: ReadonlySet<string>): boolean {
  * characters and numerals alone (这个, 不是, 出来), which a tap mustn't lock
  * thousands of sentences over.
  */
-export function learnWhole(word: string, deck: ReadonlySet<string>, headwords: ReadonlySet<string>): boolean {
+export function learnWhole(word: string, deck: ReadonlySet<string>, headwords: ReadonlySet<string>, joinedByOwner = false): boolean {
   const c = [...word];
   if (c.length < 2 || deck.has(word) || !headwords.has(word)) return false;
-  if (c.every((x) => SEE_THROUGH.has(x) || NUMERAL.test(x))) return false;
+  // A word the owner joined themselves is meant, however see-through (it only ever matches where it stands as one piece).
+  if (!joinedByOwner && c.every((x) => SEE_THROUGH.has(x) || NUMERAL.test(x))) return false;
   for (let k = 2; k < c.length; k++) if (deck.has(c.slice(0, k).join("")) || deck.has(c.slice(c.length - k).join(""))) return false;
   return true;
 }

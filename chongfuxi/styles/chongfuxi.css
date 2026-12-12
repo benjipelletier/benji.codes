@@ -2692,6 +2692,13 @@ label.cf-kind {
   color: var(--cf-ink);
 }
 
+/* An answer waiting on the phone to be sent, or sent without its figures. */
+.cf-receipt-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--cf-ink-faint);
+}
+
 /* One row of chips; more than fit scroll sideways rather than add a line. */
 /* What the answer changed: chips that wrap onto as many lines as they need, all in view. */
 .cf-facts {

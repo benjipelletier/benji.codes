@@ -32,6 +32,23 @@ async function ensureTable(sql: Sql) {
   ready = true;
 }
 
+/**
+ * The words of two or more characters the owner made by joining pieces of
+ * this sentence (in its splits now: words its first split didn't have).
+ * Tapped on Forgot, such a word is the word not known, whatever the
+ * dictionary says (化为, which CC-CEDICT lacks, lapsed 化 and 为).
+ */
+export async function ownerJoined(sql: Sql, owner: string, sentenceId: number, words: string[]): Promise<Set<string>> {
+  await ensureTable(sql);
+  const [first] = (await sql`
+    select before from chongfuxi_split_edit
+    where owner_email = ${owner} and sentence_id = ${sentenceId} order by at limit 1
+  `) as unknown as Array<{ before: string[] }>;
+  if (!first) return new Set();
+  const was = new Set(first.before);
+  return new Set(words.filter((w) => [...w].length > 1 && !was.has(w)));
+}
+
 /** Split a sentence anew: the same characters in the same order, cut differently. Owner only. */
 export async function resplitSentence(
   sql: Sql,

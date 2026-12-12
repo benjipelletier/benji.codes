@@ -1520,7 +1520,18 @@ the design was silent and are still to be confirmed.
   replaces it when it comes (only its own: a later answer's is left
   alone). The owner didn't see the bar after a sentence with tapped
   words, the answer the server takes longest over, so it likely came only
-  as the next card was answered.
+  as the next card was answered. **It never stays "lapsing…"** (the
+  owner's receipt did, after a sentence forgotten with 开除 tapped):
+  dealing more cards sends the outbox first, and that sent the answer
+  still on its way for its receipt; the receipt's own request then came
+  back a duplicate, with no figures, and nothing replaced the pending
+  receipt. Now the session holds its answer while it sends it
+  (`outbox.hold` / `release`; `flush` leaves held ones alone), the send
+  gives up after `ANSWER_LIMIT_MS` (20 s), and a receipt whose answer
+  couldn't go says "Saved on this phone · it goes when the connection is
+  back" (its words "lapses once sent"), turning to "Sent" once the outbox
+  has sent it (`waiting`, `sent` on the receipt; batch replies carry no
+  figures). A duplicate also reads "Sent".
 - **One screen**: Today and a session never scroll the page on a phone. Today
   closes up below 940px of height; a session is exactly `100dvh` and a card
   with more on it than fits scrolls inside itself. The word on a card is always
@@ -1906,7 +1917,17 @@ bar and no "shorter" chip (`lockedBy` on the result, the words keeping it
 locked; the look-back list says "locked" too): it read "→ 1d", and the
 owner asked whether it was locked at all. The card keeps the due date the
 answer gave it, so it is due as soon as the word joins the deck. Undo drops the marks that answer made and opens the
-sentences again (`unmarkFor`). Adding the word to the deck unlocks them as
+sentences again (`unmarkFor`). **A word the owner joined counts as a word**
+(the owner joined 化 + 为 with Fix the words, tapped 化为 on Forgot, and saw
+化 and 为 lapse: CC-CEDICT lacks 化为, so `learnWhole` read it as two
+words). Words of two or more characters in a sentence's split now that its
+first split didn't have (`ownerJoined` in resplit.ts, from
+`chongfuxi_split_edit`) are learnt whole when tapped, dictionary or not,
+see-through or not (`joinedByOwner` on `learnWhole`): the lock only ever
+reaches sentences holding the word as one piece. Such a word can be added
+to the deck without a definition, since a sentence holds it
+(`addFromPage`): its card says "No definition on file", and AI can write
+one. Adding the word to the deck unlocks them as
 for any blocker. Tested on a local Postgres (`learnWhole`'s cases, the lock,
 a full recompute keeping it, Undo, learning the word) and the receipt in the
 browser at 360px.

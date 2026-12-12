@@ -12,6 +12,7 @@ import { dictEntry, loadHeadwords } from "./headwords";
 import { ensureWholeWords, lockFor, unmarkFor } from "./wholewords";
 import { leansOnGrammar, learnWhole } from "@chongfuxi/lib/unlock";
 import { notTheseFor } from "./saidinstead";
+import { ownerJoined } from "./resplit";
 import type {
   DailyKind,
   DailyMax,
@@ -35,7 +36,7 @@ import type {
 } from "@chongfuxi/lib/api";
 import { isStudyDay, type StudyDay } from "@chongfuxi/lib/day";
 import type { Definition } from "@chongfuxi/lib/dict";
-import { zhShown } from "@chongfuxi/lib/hanzi";
+import { displayPinyin, zhShown } from "@chongfuxi/lib/hanzi";
 import { longkuWords } from "./longku";
 import { cardAnswers } from "./notes";
 import { rescueHooks } from "./rescue";
@@ -1076,7 +1077,9 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
       const deck = new Set(rows.filter((d) => d.status === "deck").map((d) => d.word));
       const named = new Set(rows.map((d) => d.word));
       const headwords = loadHeadwords();
-      whole = tapped.filter((w) => !named.has(w) && learnWhole(w, deck, headwords));
+      // A word the owner joined in this sentence is one to them, dictionary or not.
+      const joined = await ownerJoined(sql, owner, card.sentence_id!, tapped);
+      whole = tapped.filter((w) => !named.has(w) && (learnWhole(w, deck, headwords) || (joined.has(w) && learnWhole(w, deck, new Set([w]), true))));
       const targets = lapseTargets(
         tapped.filter((w) => !whole.includes(w)),
         deck,
@@ -1120,7 +1123,7 @@ export async function submitReview(sql: Sql, owner: string, input: ReviewInput, 
         .slice(0, ADDABLE_MAX)
         .map((word) => {
           const d = dictEntry(word);
-          return { word, pinyin: d?.p ?? null, gloss: d?.gloss ?? null };
+          return { word, pinyin: d?.p ? displayPinyin(d.p) : null, gloss: d?.gloss ?? null };
         });
     }
 

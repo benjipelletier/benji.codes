@@ -41,7 +41,7 @@ import { CardAnswers } from "./Notes";
 import { RecapSheet, worthRecap, type SessionReport } from "./Recap";
 import { RescueHook } from "./Rescue";
 import { SynonymContrast } from "./Synonyms";
-import { Loading, AiPill, AiTag, DefineButton, History, HskTags, LongkuTag, PlecoTile, aiDefined, SentenceText, Sheet, SpeakButton, Waiting, Word, fmt, message, span, useBackLayer, type Shell } from "./shared";
+import { Loading, AiPill, AiTag, DefineButton, History, HskTags, LongkuTag, PlecoTile, aiDefined, SentenceText, Sheet, SpeakButton, Waiting, Word, fmt, message, span, useBackLayer, useOutbox, type Shell } from "./shared";
 import { loadSentence } from "@chongfuxi/lib/speak";
 
 /** Answers still on their way that the server may not know about yet. */
@@ -90,6 +90,10 @@ interface Receipt {
   lockedBy?: string[];
   /** Drawn at once from the card's own intervals, before the server has answered (or while answers wait to be sent). */
   pending?: boolean;
+  /** The answer couldn't be sent yet and waits on the phone, to go with the others (no figures till then). */
+  waiting?: boolean;
+  /** The server has the answer, but its figures didn't come back (it went with the waiting ones). */
+  sent?: boolean;
   /** A sentence read cleanly: its words not in the deck, offered to add. */
   addable?: NonNullable<ReviewResult["addable"]>;
 }
@@ -176,7 +180,7 @@ function SourceOf({ sentence }: { sentence: SentenceInfo | null }) {
 const onMeter = (days: number | null) => (days === null ? 0 : Math.min(1, Math.log1p(days) / Math.log1p(730)));
 
 /** A tapped word's row under a sentence's receipt: the word, its Read card's bar, and its wait before and now. */
-function ReceiptWord({ w, pending }: { w: Receipt["words"][number]; pending?: boolean }) {
+function ReceiptWord({ w, pending, waiting }: { w: Receipt["words"][number]; pending?: boolean; waiting?: boolean }) {
   const known = w.days !== null;
   if (w.locks !== undefined) {
     return (
@@ -206,7 +210,7 @@ function ReceiptWord({ w, pending }: { w: Receipt["words"][number]; pending?: bo
             {w.was === null ? "new" : span(w.was)} <em>→</em> <b>{span(w.days!)}</b>
           </>
         ) : (
-          <em>{pending ? "lapsing…" : "lapsed"}</em>
+          <em>{waiting ? "lapses once sent" : pending ? "lapsing…" : "lapsed"}</em>
         )}
       </span>
     </li>
@@ -295,7 +299,7 @@ function ReceiptStrip({ r, onUndo, undoing, onAdded }: { r: Receipt; onUndo?: ()
           {r.was !== null && <i className="cf-meter-was" />}
         </div>
         <span className="cf-receipt-span">
-          {r.pending ? "" : r.was === null ? "new " : `${span(r.was)} `}
+          {r.pending || r.waiting || r.sent ? "" : r.was === null ? "new " : `${span(r.was)} `}
           <em>→</em> <b>{locked ? "locked" : r.days === null ? "retired" : span(r.days)}</b>
         </span>
         {onUndo && (
@@ -310,9 +314,12 @@ function ReceiptStrip({ r, onUndo, undoing, onAdded }: { r: Receipt; onUndo?: ()
       {r.words.length > 0 && (
         <ul className="cf-receipt-words" aria-label="Words you tapped">
           {r.words.map((w) => (
-            <ReceiptWord key={w.word} w={w} pending={r.pending} />
+            <ReceiptWord key={w.word} w={w} pending={r.pending} waiting={r.waiting} />
           ))}
         </ul>
+      )}
+      {(r.waiting || r.sent) && (
+        <p className="cf-receipt-note">{r.waiting ? "Saved on this phone · it goes when the connection is back" : "Sent"}</p>
       )}
       {r.chips.length > 0 && (
         <ul className="cf-facts">
@@ -691,6 +698,8 @@ const LIST_KINDS: SessionKinds = { read: true, recall: true, sentences: false, l
 
 /** How long a session waits on answers still being sent before dealing anyway, and on the server for cards before taking them from the download (ms). */
 const FLUSH_WAIT_MS = 3000;
+/** A session's own answer not answered within this long waits in the outbox instead (its receipt says so). */
+const ANSWER_LIMIT_MS = 20_000;
 const SESSION_WAIT_MS = 8000;
 
 export function Session({
@@ -908,23 +917,45 @@ export function Session({
     async (input: ReviewInput, shown: SessionCard, run: number) => {
       // Kept on the device first: if the connection is gone it goes later, from there.
       outbox.add(input);
-      // While earlier answers wait, this one goes behind them, in the order given (and without a receipt).
-      if (outbox.getState().stalled) return void outbox.flush();
+      // Its receipt, drawn at once, says it waits rather than "lapsing…" for good.
+      const waits = () => setLast((cur) => (cur && cur.id === input.id && cur.pending ? { ...cur, pending: false, waiting: true } : cur));
+      // While earlier answers wait, this one goes behind them, in the order given (and without figures).
+      if (outbox.getState().stalled) {
+        waits();
+        return void outbox.flush();
+      }
+      // Sent here for its receipt, so the outbox mustn't send it too meanwhile (refill flushes it).
+      outbox.hold(input.id);
       try {
-        const result = await send<ReviewResult>("review", { ...input, sentAt: Date.now() });
+        const result = await send<ReviewResult>("review", { ...input, sentAt: Date.now() }, "POST", undefined, { timeoutMs: ANSWER_LIMIT_MS });
         outbox.remove(input.id);
-        // Only onto its own receipt: a later answer's (drawn at once) is left alone.
-        if (!result.duplicate) setLast((cur) => (cur && cur.id !== input.id ? cur : receiptOf(shown, input.grade, result, input.id, run)));
+        // Only onto its own receipt: a later answer's (drawn at once) is left alone. A duplicate
+        // (the server had it already) brings no figures: the receipt just says it was sent.
+        setLast((cur) =>
+          cur && cur.id !== input.id ? cur : result.duplicate ? (cur ? { ...cur, pending: false, sent: true } : cur) : receiptOf(shown, input.grade, result, input.id, run),
+        );
         setLog((l) => l.map((a) => (a.id === input.id ? { ...a, days: result.retired ? null : result.days, lapsed: result.lapsed, locked: (result.lockedBy ?? []).length > 0 } : a)));
         refresh();
       } catch (e) {
         // 409: the card had already left the queue (answered on another device). Nothing to resend.
-        if (e instanceof ApiError && e.status === 409) return outbox.remove(input.id);
+        if (e instanceof ApiError && e.status === 409) {
+          setLast((cur) => (cur && cur.id === input.id ? null : cur));
+          return outbox.remove(input.id);
+        }
         outbox.stall(e);
+        waits();
+      } finally {
+        outbox.release(input.id);
       }
     },
     [refresh],
   );
+
+  // A receipt waiting on the outbox turns to "Sent" once the outbox has sent its answer.
+  const { pending: kept } = useOutbox();
+  useEffect(() => {
+    if (last?.waiting && !outbox.has(last.id)) setLast((cur) => (cur && cur.id === last.id ? { ...cur, waiting: false, sent: true } : cur));
+  }, [kept, last]);
 
   /** Take the top card off, after it has had time to slide away. */
   const next = (way: Grade | "skip") => {

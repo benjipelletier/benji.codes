@@ -44,6 +44,8 @@ const listeners = new Set<() => void>();
 let running: Promise<Flushed> | null = null;
 let retry: number | null = null;
 let started = false;
+/** Answers a session is sending itself, for their receipts: `flush` leaves them alone meanwhile. */
+const holding = new Set<string>();
 
 function read(): ReviewInput[] {
   try {
@@ -115,6 +117,28 @@ export function remove(...ids: string[]) {
   if (list.some((r) => gone.has(r.id))) write(list.filter((r) => !gone.has(r.id)));
 }
 
+/**
+ * A session sends its own answer straight away, for the receipt: while that
+ * request is out, `flush` mustn't send the same answer in a batch too (the
+ * session's request then came back a duplicate, with no receipt, and the
+ * receipt stayed "lapsing…"). Released when the request ends, either way.
+ */
+export function hold(id: string) {
+  holding.add(id);
+}
+
+export function release(id: string) {
+  holding.delete(id);
+}
+
+/** Whether this answer is still kept to send. */
+export function has(id: string): boolean {
+  return read().some((r) => r.id === id);
+}
+
+/** Kept answers `flush` may send now. */
+const sendable = () => read().filter((r) => !holding.has(r.id));
+
 /** The cards answered here that the server doesn't know about yet, so a session doesn't deal them again. */
 export function waitingCards(): number[] {
   return read().map((r) => r.cardId);
@@ -143,12 +167,12 @@ export function flush(progress?: (sent: number, of: number) => void): Promise<Fl
 
 async function attempt(progress?: (sent: number, of: number) => void): Promise<Flushed> {
   const tally: Flushed = { done: 0, refused: 0, recallOpened: 0, revived: 0, left: 0, error: null };
-  const of = read().length;
+  const of = sendable().length;
   if (!of) return tally;
   update({ sending: true });
   try {
     for (;;) {
-      const batch = read().slice(0, CHUNK);
+      const batch = sendable().slice(0, CHUNK);
       if (!batch.length) break;
       const sentAt = Date.now();
       const reply = await send<BatchReply>("review/batch", { reviews: batch.map((r) => ({ ...r, sentAt })) }, "POST", undefined, { timeoutMs: SEND_LIMIT_MS });

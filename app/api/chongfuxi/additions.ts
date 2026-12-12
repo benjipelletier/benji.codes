@@ -388,7 +388,11 @@ export async function addFromPage(sql: Sql, owner: string, word: string, dict: D
     select status from chongfuxi_word where owner_email = ${owner} and word = ${word}
   `) as unknown as Array<{ status: string }>;
   if (row?.status === "deck") throw new AdditionError(`${word} is already in the deck.`);
-  if (!row && !definitionsFor(dict, word, null, null).length) {
+  // A word with no definition can still come in when a sentence holds it as one piece (化为, which the
+  // owner joined there): its card says "No definition on file", and AI can write one.
+  const inSentence = async () =>
+    ((await sql`select 1 from chongfuxi_token where owner_email = ${owner} and word = ${word} limit 1`) as unknown as unknown[]).length > 0;
+  if (!row && !definitionsFor(dict, word, null, null).length && !(await inSentence())) {
     throw new AdditionError(`${word} isn't a dictionary word, so it has no definition to put on a card.`);
   }
   return addWords(sql, owner, from, [word], dict, at);
