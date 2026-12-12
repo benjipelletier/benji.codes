@@ -1887,10 +1887,27 @@ otherwise whole (约翰). A sentence's `blockers` are everything blamed; empty
 means readable. Except a CC-CEDICT headword of two or more characters that
 isn't see-through: it must be known itself and is blamed whole (黄金, 大厦,
 挣脱 came up from known characters, bugs #14, #23, #24). See-through
-(`seeThrough`): a character from `SEE_THROUGH` (measure words, negation,
-aspect, function words, common complements: 这个, 不是, 看完), a number
-(二十), a repeat (看看, 高高兴兴), or a known word with something added
-(准备好了). Measured on the owner's 17,183 readable sentences before the
+(`seeThrough`): a number (二十), a repeat (看看, 高高兴兴), a known word with
+something added (准备好了), or, in two or three characters, grammar where
+grammar goes: 这 / 那 / 哪 or 不 / 没 in front (这个, 不是), a number, 每,
+上 / 下 and the like before a measure word (一个, 三次, 上周; `COUNTS`,
+`MEASURE`), a particle at the end (看着, 孩子们; `PARTICLE`), a result after
+an everyday verb (看完, 拿出, 记住; `RESULT`, `VERB`), an adverb before 是
+(也是), 里 / 上 / 下 after a place or thing (手里, 街上; `PLACE`), or 不 / 得
+/ 一 / 了 in the middle of three (看不懂, 看一看). Four-character idioms only
+by the first three. **Until December 2026 it was any word holding any of
+about a hundred common characters anywhere** (`SEE_THROUGH`, which now
+only guards `learnWhole` and `leansOnGrammar`), so 提要 (for 要), 一举一动
+(一), 首都, 厕所, 意见, 演出 all read as known whenever their characters
+were, and the owner kept meeting sentences with words they didn't know
+(they named 提要 and 一举一动). Of the 8,000 commonest dictionary words,
+about 680 not among the 2,500 commonest stopped reading by their parts,
+nearly all real vocabulary (职位, 回顾, 杰出, 开除, 偏见).
+`UNLOCK_RULES` (now 2) versions the rules: `applyUnlockRules` (corpus.ts,
+from `getSummary`, once per server start) checks every sentence again when
+`chongfuxi_unlock_rules` (made on first use) holds an older version, so
+sentences the new rule closes lock, their cards asleep, as for any relock.
+Raise it whenever a change moves what is readable. Measured on the owner's 17,183 readable sentences before the
 change: a blanket rule would have locked about 6,900, mostly 这个/一个/不是;
 this one about 2,000 at most (a rough segmentation), on words like 争吵,
 外套, 合同, 行李. Relocked sentences' cards are suspended, as for any

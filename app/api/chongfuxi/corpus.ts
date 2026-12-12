@@ -19,7 +19,7 @@ import { seedSchedule, type CardKind, type Schedule } from "@chongfuxi/lib/sched
 import { isHan } from "@chongfuxi/lib/hanzi";
 import { wordsByPinyin } from "@chongfuxi/lib/pinyin";
 import { segmentByDictionary } from "@chongfuxi/lib/segment";
-import { makeUnlock } from "@chongfuxi/lib/unlock";
+import { UNLOCK_RULES, makeUnlock } from "@chongfuxi/lib/unlock";
 import { loadHeadwords } from "./headwords";
 import { loadWholeWords } from "./wholewords";
 import { orderStoredDefs } from "./defs";
@@ -211,6 +211,34 @@ export interface UnlockResult {
  * @param only just these sentences (a word marked to be read whole); the
  *            counts returned then cover only them
  */
+/**
+ * When the unlock rules have changed since the sentences were last checked
+ * (`UNLOCK_RULES`), check them all again, once. Sentences that no longer
+ * read lock (their cards asleep), as for any relock. Once per server start.
+ */
+let rulesApplied = false;
+export async function applyUnlockRules(sql: Sql, owner: string): Promise<UnlockResult | null> {
+  if (rulesApplied) return null;
+  await sql`
+    create table if not exists chongfuxi_unlock_rules (
+      owner_email text primary key,
+      version int not null,
+      at timestamptz not null default now()
+    )
+  `;
+  const [row] = (await sql`select version from chongfuxi_unlock_rules where owner_email = ${owner}`) as unknown as Array<{ version: number }>;
+  let result: UnlockResult | null = null;
+  if (!row || row.version < UNLOCK_RULES) {
+    result = await recomputeUnlocks(sql, owner, [], Date.now());
+    await sql`
+      insert into chongfuxi_unlock_rules (owner_email, version) values (${owner}, ${UNLOCK_RULES})
+      on conflict (owner_email) do update set version = excluded.version, at = now()
+    `;
+  }
+  rulesApplied = true;
+  return result;
+}
+
 export async function recomputeUnlocks(sql: Sql, owner: string, by: string[] = [], at = Date.now(), only?: number[]): Promise<UnlockResult> {
   const words = await wordStanding(sql, owner);
   const universe = new Set(words.map((w) => w.word));

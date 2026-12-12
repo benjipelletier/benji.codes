@@ -13,6 +13,7 @@ import { ensureWholeWords, lockFor, unmarkFor } from "./wholewords";
 import { leansOnGrammar, learnWhole } from "@chongfuxi/lib/unlock";
 import { notTheseFor } from "./saidinstead";
 import { ownerJoined } from "./resplit";
+import { applyUnlockRules } from "./corpus";
 import type {
   DailyKind,
   DailyMax,
@@ -221,6 +222,7 @@ async function firstTimeIds(sql: Sql, owner: string, day: StudyDay, kind: "read"
 
 export async function getSummary(sql: Sql, owner: string, day: StudyDay): Promise<Omit<Summary, "viewer">> {
   await foldSplits(sql, owner);
+  await applyUnlockRules(sql, owner);
   const rows = (await sql.query(
     `with active as (
        select c.* from chongfuxi_card c where c.owner_email = $1 and ${ACTIVE} and not ${WAITING_TO_LEARN}

@@ -13,10 +13,10 @@
 // "yellow metal", and 大厦, 挣脱 the same, so knowing their characters isn't
 // knowing them (the owner, bugs #14, #23, #24: sentences came up with words
 // not in the deck). Such a word must be known itself, and is blamed whole. A
-// word is see-through, and still reads by its parts, when one of its
-// characters is grammatical or a common function word (这个, 不是, 看完了,
-// 孩子们), it is a number (二十), it repeats (看看, 高高兴兴), or it is a word
-// already known with something added (准备好了).
+// word is see-through, and still reads by its parts, when its grammar sits
+// where grammar goes (这个, 不是, 看完, 孩子们; see `seeThrough`), it is a
+// number (二十), it repeats (看看, 高高兴兴), or it is a word already known
+// with something added (准备好了).
 
 /** Characters that make a word read by its parts: measure words, negation, aspect, pronoun-ish and function words, common complements. */
 const SEE_THROUGH = new Set(
@@ -35,12 +35,57 @@ export function leansOnGrammar(word: string): boolean {
 }
 
 /** Whether a word reads by its parts even though the dictionary lists it (see above). */
+/**
+ * The version of these rules. Raised whenever they change what is readable,
+ * so every sentence is checked again once (`applyUnlockRules` in corpus.ts).
+ * 2: grammar characters count only in their place (December 2026).
+ */
+export const UNLOCK_RULES = 2;
+
+/** Measure words, and nouns of time counted like them (一个, 这种, 每天, 三次, 上周). */
+const MEASURE = new Set("个次位种点些件本张只条天年月周块把双家句层场口岁分秒回遍趟样类部台辆套份片段节篇封首支杯瓶碗斤米声阵堆群批刻号人");
+/** Before a measure word: numbers, which / every / each, last and next (上次, 下周). */
+const COUNTS = new Set("一二三四五六七八九十百千万两几每各某半第上下");
+/** Grammar after a word: aspect, plural, question and mood particles, 儿. */
+const PARTICLE = new Set("了们着吗呢吧啊儿");
+/** Results and directions after a verb (看完, 找到, 拿出, 记住, 走过, 听懂). */
+const RESULT = new Set("完好到去来下上起出回进开见住掉走给懂错会过");
+/** Everyday single-character verbs those results follow. */
+const VERB = new Set(
+  "看听找拿走跑买卖说讲问想做写读学吃喝带送回出进上下起过开关打放收搬拉推坐站住记认等抓接遇用穿脱洗换借还寄跳飞爬抬举扔摘挂贴挑选猜算数叫喊哭笑醒睡躺停留离传递交搞弄修改填装倒摆",
+);
+/** Places and things a word in 里 / 上 / 下 is simply in or on (手里, 街上, 楼下). */
+const PLACE = new Set("手心家嘴眼头脸身屋房城村店街路车船楼山河海水天地桌床门");
+/** Adverbs before 是 (也是, 都是, 却是). */
+const BEFORE_SHI = new Set("也都还就只可却便正而真总倒才又");
+
+/**
+ * Whether a dictionary word still reads by its parts. Its grammar has to be
+ * where grammar goes: 这 / 那 / 哪 or 不 / 没 in front, a number or 每 before
+ * a measure word (一个, 三次), a particle at the end (看着, 孩子们), a result
+ * after an everyday verb (看完, 拿出), an adverb before 是, 不 / 得 / 一 / 了
+ * in the middle of three (看不懂, 看一看); or it is a number, a repeat, or a
+ * known word with something added (准备好了). Idioms of four characters only
+ * by those last three. It was any word holding any of a hundred common
+ * characters anywhere, so 提要 (要), 一举一动 (一), 首都 (都), 厕所 (所),
+ * 意见 (见) all read as known (the owner kept meeting sentences with words
+ * they didn't know).
+ */
 export function seeThrough(word: string, known: ReadonlySet<string>): boolean {
   const c = [...word];
-  if (c.some((x) => SEE_THROUGH.has(x)) || NUMERAL.test(word)) return true;
-  if (new Set(c).size === 1 || (c.length === 4 && ((c[0] === c[1] && c[2] === c[3]) || (c[0] === c[2] && c[1] === c[3])))) return true;
-  for (let k = 2; k < c.length; k++) if (known.has(c.slice(0, k).join("")) || known.has(c.slice(c.length - k).join(""))) return true;
-  return false;
+  const n = c.length;
+  if (NUMERAL.test(word)) return true;
+  if (new Set(c).size === 1 || (n === 4 && ((c[0] === c[1] && c[2] === c[3]) || (c[0] === c[2] && c[1] === c[3])))) return true;
+  for (let k = 2; k < n; k++) if (known.has(c.slice(0, k).join("")) || known.has(c.slice(n - k).join(""))) return true;
+  if (n > 3) return false;
+  const [first, last] = [c[0], c[n - 1]];
+  if ("这那哪不没".includes(first)) return true;
+  if (COUNTS.has(first) && MEASURE.has(c[1])) return true;
+  if (PARTICLE.has(last)) return true;
+  if (RESULT.has(last) && VERB.has(first)) return true;
+  if (last === "是" && BEFORE_SHI.has(first)) return true;
+  if (n === 2 && "里上下".includes(last) && PLACE.has(first)) return true;
+  return n === 3 && "不得一了".includes(c[1]);
 }
 
 /**
