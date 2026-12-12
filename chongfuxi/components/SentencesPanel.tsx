@@ -447,7 +447,7 @@ function SentenceSheet({
                     if (i === null || !w) {
                       return (
                         <span key={b.at} className="cf-rseg is-plain">
-                          <span />
+                          <span aria-hidden="true" />
                           <b>{b.zh}</b>
                         </span>
                       );
@@ -460,7 +460,8 @@ function SentenceSheet({
                         aria-pressed={picked === i}
                         onClick={() => setPicked(picked === i ? null : i)}
                       >
-                        <span>{p ? displayPinyin(p) : " "}</span>
+                        {/* Seen, not read out: Pleco's screen reader gets the sentence alone. */}
+                        <span aria-hidden="true">{p ? displayPinyin(p) : " "}</span>
                         <b>{b.zh}</b>
                       </button>
                     );

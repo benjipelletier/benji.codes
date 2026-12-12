@@ -199,7 +199,8 @@ export function SentenceText({
           >
             {pinyin ? (
               <span className="cf-pyword">
-                <small>{displayPinyin(sentence.looks[i]!.p)}</small>
+                {/* Seen, not read out: a screen reader (Pleco's too) gets the sentence alone, not pinyin between its characters. */}
+                <small aria-hidden="true">{displayPinyin(sentence.looks[i]!.p)}</small>
                 <span>{marked(b)}</span>
               </span>
             ) : (

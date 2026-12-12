@@ -1426,7 +1426,11 @@ the design was silent and are still to be confirmed.
   routes and the meaning card's drawing stay, unused.
 - **Sentence**: its back has each word's reading over it (the owner's ask;
   `pinyin` on `SentenceText`, from the sentence's `looks`; the front never),
-  each word still tappable for its meaning. 停 on its back suspends that
+  each word still tappable for its meaning. The readings are hidden from
+  screen readers (`aria-hidden`), here and over a sentence's page: Pleco's
+  screen reader, which the owner uses over the app, read the pinyin between
+  the characters ("mùqián 目前，wǒ 我…") and couldn't look the words up; it
+  now gets the sentence alone. 停 on its back suspends that
   sentence card at once, no question (`suspendSentence` in `suspended.ts`,
   `sentence` POST `{id, action}`), with Bring back under the next card and on
   the sentence's page. The mark is kept in `chongfuxi_sentence_suspended`
