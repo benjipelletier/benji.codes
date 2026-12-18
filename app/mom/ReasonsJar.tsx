@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import s from "./mom.module.css";
 import { CLOSER, FROM, MOM, PHOTO_EVERY, PHOTOS, REASONS, SAMPLE, SONG } from "./reasons";
 import { playChord, unlockAudio } from "./strings";
@@ -22,6 +22,11 @@ type Card = { text: string; meta: string; paper: string; key: number; photo: [st
 // Which photo, if any, comes out with note n
 const photoFor = (n: number): [string, string] | null =>
   !PHOTOS.length || n < 2 || n >= TOTAL || n % PHOTO_EVERY !== 2 % PHOTO_EVERY ? null : PHOTOS[Math.floor((n - 2) / PHOTO_EVERY) % PHOTOS.length];
+// The photo that belongs in the collage beside note n: each one once, never the repeats.
+const collagePhoto = (n: number): [string, string] | null => {
+  const p = photoFor(n);
+  return p && Math.floor((n - 2) / PHOTO_EVERY) < PHOTOS.length ? p : null;
+};
 const preload = (n: number) => { const p = photoFor(n); if (p) { const i = new Image(); i.src = p[0]; } };
 
 const STARS = Array.from({ length: 90 }, (_, i) => ({ x: rnd(i) * 1000, y: rnd(i + 200) * 690, r: 0.8 + rnd(i + 400) * 1.8, o: 0.35 + rnd(i + 600) * 0.6 }));
@@ -33,6 +38,12 @@ export default function ReasonsJar() {
   const [card, setCard] = useState<Card | null>(null);
   const [hint, setHint] = useState("Tap the jar");
   const [moonSays, setMoonSays] = useState(false);
+  const [shelf, setShelf] = useState(0); // how many read notes sit in the collage
+  const [landing, setLanding] = useState(0); // the note number now flying into the collage
+  const flights = useRef<{ el: HTMLElement; from: DOMRect; key: string }[]>([]);
+  const noteRef = useRef<HTMLElement>(null);
+  const polRef = useRef<HTMLElement>(null);
+  const wallRef = useRef<HTMLElement>(null);
   const moonT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const seenRef = useRef<string[]>([]);
   const busy = useRef(false);
@@ -69,7 +80,10 @@ export default function ReasonsJar() {
   const total = TOTAL;
 
   useEffect(() => {
-    try { const v = clean(JSON.parse(localStorage.getItem(KEY) || "[]")); seenRef.current = v; setSeen(v); preload(v.length + 1); } catch {}
+    try {
+      if (new URLSearchParams(location.search).has("reset")) { localStorage.removeItem(KEY); history.replaceState(null, "", location.pathname); }
+      const v = clean(JSON.parse(localStorage.getItem(KEY) || "[]")); seenRef.current = v; setSeen(v); setShelf(v.length); preload(v.length + 1);
+    } catch {}
     try { const on = localStorage.getItem(SKEY) !== "off"; soundRef.current = on; setSound(on); } catch {}
     const unlock = () => { if (soundRef.current) unlockAudio(); };
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -77,10 +91,10 @@ export default function ReasonsJar() {
   }, []);
 
   const draw = useCallback(() => {
-    if (busy.current || !total) return;
+    if (busy.current || !total || cardRef.current) return;
+    if (seenRef.current.length >= total) { wallRef.current?.scrollIntoView({ behavior: "smooth" }); return; }
     busy.current = true;
-    setCard(null);
-    let cur = seenRef.current.length >= total ? [] : seenRef.current;
+    let cur = seenRef.current;
     const pool = REASONS.filter((t) => !cur.includes(t));
     const text = pool.length ? pool[Math.floor(Math.random() * pool.length)] : CLOSER;
     cur = [...cur, text];
@@ -104,15 +118,68 @@ export default function ReasonsJar() {
     fl.style.background = paper;
     fl.animate(
       [
-        { opacity: 1, transform: "translate(-50%,50px) scale(.45) rotate(0deg)" },
-        { opacity: 1, transform: "translate(-50%,-120px) scale(1) rotate(-18deg)", offset: 0.5 },
-        { opacity: 0, transform: "translate(-50%,-20px) scale(1.7) rotate(8deg)" },
+        { opacity: 0, transform: "translate(-50%,70px) scale(.4) rotate(0deg)" },
+        { opacity: 1, transform: "translate(-50%,20px) scale(.55) rotate(-4deg)", offset: 0.18 },
+        { opacity: 1, transform: "translate(-50%,-110px) scale(1.1) rotate(-16deg)", offset: 0.6 },
+        { opacity: 0, transform: "translate(-50%,-60px) scale(2.6) rotate(4deg)" },
       ],
-      { duration: 760, easing: "cubic-bezier(.3,.7,.3,1)" }
-    ).onfinish = show;
+      { duration: 760, easing: "cubic-bezier(.25,.8,.3,1)" }
+    );
+    setTimeout(show, 520);
   }, [total]);
 
+  const cardRef = useRef<Card | null>(null);
+  cardRef.current = card;
   useEffect(() => { if (card) againRef.current?.focus({ preventScroll: true }); }, [card]);
+
+  // Send the open note (and its photo) down into the collage.
+  const shelve = useCallback(() => {
+    const c = cardRef.current;
+    if (!c) return;
+    const n = seenRef.current.length;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    flights.current = [];
+    if (!still) {
+      for (const [ref, key] of [[noteRef, `n${n}`], [polRef, `p${n}`]] as const) {
+        const src = ref.current;
+        if (!src) continue;
+        const from = src.getBoundingClientRect();
+        const el = src.cloneNode(true) as HTMLElement;
+        el.querySelectorAll("button").forEach((b) => b.parentElement?.remove());
+        el.querySelectorAll<HTMLElement>("*").forEach((c) => { c.style.animation = "none"; });
+        Object.assign(el.style, { position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, margin: "0", zIndex: "8", pointerEvents: "none", animation: "none", transformOrigin: "0 0" });
+        document.body.appendChild(el);
+        flights.current.push({ el, from, key });
+      }
+    }
+    setCard(null);
+    setLanding(still ? 0 : n);
+    setShelf(n);
+  }, []);
+
+  // Fly the copies to their places; a place below the screen gets a dive off the bottom.
+  useLayoutEffect(() => {
+    if (!landing) return;
+    if (!flights.current.length) { setLanding(0); return; }
+    const list = flights.current;
+    flights.current = [];
+    let left = list.length;
+    list.forEach(({ el, from, key }, i) => {
+      const to = wallRef.current?.querySelector<HTMLElement>(`[data-k="${key}"]`)?.getBoundingClientRect();
+      const seen = to && to.top < innerHeight - 40 && to.bottom > 0;
+      const end = seen
+        ? `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${to.width / from.width}) rotate(${(rnd(i + landing) - 0.5) * 6}deg)`
+        : `translate(${innerWidth / 2 - from.left - from.width * 0.15}px,${innerHeight + 40 - from.top}px) scale(.3) rotate(${i ? -14 : 12}deg)`;
+      el.animate(
+        [
+          { transform: "none" },
+          { transform: `translate(0,-24px) scale(1.04) rotate(${i ? 3 : -3}deg)`, offset: 0.18 },
+          { transform: end, opacity: seen ? 1 : 0.7 },
+        ],
+        { duration: 760 + i * 120, easing: "cubic-bezier(.55,0,.25,1)", fill: "forwards" }
+      ).onfinish = () => { el.remove(); if (--left === 0) setLanding(0); };
+    });
+  }, [landing]);
 
   // Shake detection
   const listening = useRef(false);
@@ -145,10 +212,10 @@ export default function ReasonsJar() {
   }, [listen]);
 
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setCard(null); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") shelve(); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [shelve]);
 
   const toggleSound = () => {
     const on = !soundRef.current;
@@ -177,6 +244,17 @@ export default function ReasonsJar() {
   };
 
   const left = total - seen.length;
+  const done = total > 0 && left === 0 && !card;
+  const toWall = () => wallRef.current?.scrollIntoView({ behavior: "smooth" });
+  const wall: ({ k: string; n: number; text: string } | { k: string; n: number; photo: [string, string] })[] = [];
+  seen.slice(0, shelf).forEach((text, i) => {
+    if (text === CLOSER) return;
+    wall.push({ k: `n${i + 1}`, n: i + 1, text });
+    const p = collagePhoto(i + 1);
+    if (p) wall.push({ k: `p${i + 1}`, n: i + 1, photo: p });
+  });
+  const closerIn = !!CLOSER && seen.slice(0, shelf).includes(CLOSER);
+  const closerN = seen.indexOf(CLOSER) + 1;
   const rows = Math.max(1, Math.ceil(left / 5));
   const h = Math.min(15, 140 / rows);
 
@@ -214,6 +292,7 @@ export default function ReasonsJar() {
         <section className={s.sec} aria-labelledby="mom-title">
           <h1 id="mom-title" className={s.h1}>Happy birthday, {MOM}</h1>
           <p className={s.sub}>This jar holds {total} reasons I love you, one for every year.</p>
+          <div className={s.stagewrap}>
           <div className={s.stage}>
             <div className={s.glow} />
             <button ref={jarRef} className={s.jar} onClick={onJar} aria-label="Open the jar for a note">
@@ -262,31 +341,62 @@ export default function ReasonsJar() {
             </button>
             <div ref={flyRef} className={s.flyer} />
           </div>
-          <p className={s.hint}>{hint}</p>
-          <p className={`${s.small} ${s.left}`}>{left ? `${left} of ${total} notes left in the jar` : "The jar is empty. Tap or shake to fill it back up."}</p>
+          </div>
+          <p className={s.hint}>{done ? "You've read every note" : hint}</p>
+          {shelf > 0 ? (
+            <button className={`${s.small} ${s.left} ${s.down}`} onClick={toWall}>
+              {done ? "Your collage is below \u2193" : `${left} of ${total} left \u00b7 your collage is below \u2193`}
+            </button>
+          ) : (
+            <p className={`${s.small} ${s.left}`}>{left} of {total} notes left in the jar</p>
+          )}
           {SONG && <div className={s.song}><div ref={spotEl} /></div>}
-          <button className={s.snd} onClick={toggleSound} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
           {SAMPLE && <p className={s.small}>Sample notes for now. {FROM}&apos;s real ones go here.</p>}
-          <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>
+          <div className={s.foot}>
+            <button className={s.snd} onClick={toggleSound} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
+            <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>
+          </div>
         </section>
-        {/* A second section (the photo map) can go here later. */}
       </main>
 
+      {shelf > 0 && (
+        <section ref={wallRef} className={s.wallsec} aria-labelledby="mom-wall">
+          <h2 id="mom-wall" className={s.wallh}>{done ? `All ${total} reasons` : "Read so far"}</h2>
+          <p className={s.sub}>{done ? "Every note from the jar, with some of my favourite photos of us." : `${shelf} of ${total}. Each note you read lands here.`}</p>
+          <div className={s.wall}>
+            {wall.map((it) => {
+              const style = { ["--r" as string]: `${((rnd(it.n * 3 + ("photo" in it ? 1 : 0)) - 0.5) * ("photo" in it ? 12 : 5)).toFixed(1)}deg`, ["--paper" as string]: PAPER[(it.n - 1) % PAPER.length] };
+              const cls = it.n === landing ? s.arriving : "";
+              return "photo" in it ? (
+                <figure key={it.k} data-k={it.k} className={`${s.cpol} ${cls}`} style={style}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={it.photo[0]} alt={it.photo[1]} width={300} height={300} loading="lazy" />
+                  <figcaption>{it.photo[1]}</figcaption>
+                </figure>
+              ) : (
+                <p key={it.k} data-k={it.k} className={`${s.cnote} ${cls}`} style={style}>{it.text}</p>
+              );
+            })}
+            {closerIn && <p data-k={`n${closerN}`} className={`${s.cnote} ${s.cclose} ${closerN === landing ? s.arriving : ""}`} style={{ ["--r" as string]: "-1deg", ["--paper" as string]: PAPER[(closerN - 1) % PAPER.length] }}>{CLOSER}</p>}
+          </div>
+          {done && <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>}
+        </section>
+      )}
+
       {card && (
-        <div className={s.card} role="dialog" aria-modal="true" aria-labelledby="mom-note" onClick={(e) => { if (e.target === e.currentTarget) setCard(null); }}>
+        <div className={s.card} role="dialog" aria-modal="true" aria-labelledby="mom-note" onClick={(e) => { if (e.target === e.currentTarget) shelve(); }}>
           {card.photo && (
-            <figure key={`p${card.key}`} className={s.pol}>
+            <figure ref={polRef} key={`p${card.key}`} className={s.pol}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={card.photo[0]} alt={card.photo[1]} width={600} height={600} />
               <figcaption>{card.photo[1]}</figcaption>
             </figure>
           )}
-          <article key={card.key} className={s.note} style={{ ["--paper" as string]: card.paper }}>
+          <article ref={noteRef} key={card.key} className={s.note} style={{ ["--paper" as string]: card.paper }}>
             <p id="mom-note" aria-live="polite" className={card.text.length > 120 ? s.long : undefined}>{card.text}</p>
             <p className={s.meta}>{card.meta}</p>
             <div className={s.row}>
-              <button ref={againRef} className={`${s.b} ${s.b1}`} onClick={draw}>Another one</button>
-              <button className={`${s.b} ${s.b2}`} onClick={() => setCard(null)}>Put it back</button>
+              <button ref={againRef} className={`${s.b} ${s.b1}`} onClick={shelve}>Add to the collage {"\u2193"}</button>
             </div>
           </article>
         </div>
