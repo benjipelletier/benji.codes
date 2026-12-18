@@ -9,7 +9,7 @@ const serif = Fraunces({ subsets: ["latin"], style: ["italic"], axes: ["SOFT", "
 
 const TITLE = `Happy birthday, ${MOM}`;
 const LINE = "63 reasons I love you, one for every year. \u2764\ufe0f Benji";
-const IMAGE = { url: "https://benji.codes/mom/og.jpg", width: 1200, height: 630, alt: `${MOM} and Benji by the lake` };
+const IMAGE = { url: "https://benji.codes/mom/og-christmas.jpg", width: 1200, height: 630, alt: `${MOM} and Benji among the Christmas lights` };
 
 export const metadata: Metadata = {
   title: TITLE,
