@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import s from "./mom.module.css";
-import { CLOSER, FROM, MOM, PHOTO_EVERY, PHOTOS, REASONS, SAMPLE, SONG } from "./reasons";
+import { CLOSER, FROM, MOM, PHOTO_EVERY, PHOTOS, REASONS, SAMPLE, SONG, SONGS } from "./reasons";
 import { playChord, unlockAudio } from "./strings";
 
 const KEY = "mom-jar-seen-v1", SKEY = "mom-jar-sound";
 
 // Spotify's iFrame API, typed just as far as this page uses it.
-type SpotifyController = { play(): void; pause(): void; addListener(ev: "playback_update", cb: (e: { data?: { isPaused?: boolean } }) => void): void };
+type SpotifyUpdate = { data?: { isPaused?: boolean; position?: number; duration?: number } };
+type SpotifyController = { play(): void; pause(): void; loadUri(uri: string): void; addListener(ev: "playback_update" | "ready", cb: (e: SpotifyUpdate) => void): void };
 type SpotifyApi = { createController(el: HTMLElement, o: { uri: string; width: string; height: number }, cb: (c: SpotifyController) => void): void };
 declare global { interface Window { onSpotifyIframeApiReady?: (api: SpotifyApi) => void } }
 const PAPER = ["#fff4d6", "#ffd9ea", "#d4f3ec", "#e6ddff", "#ffe1d6"];
@@ -57,6 +58,12 @@ export default function ReasonsJar() {
   const songPlaying = useRef(false);
   const songTried = useRef(false);
   const spotEl = useRef<HTMLDivElement>(null);
+  const [all, setAll] = useState(false); // "see them all": the whole collage without opening each note
+  const track = useRef(0); // which of SONGS is loaded
+  const usedAlt = useRef(false);
+  const last = useRef({ pos: 0, dur: 0, playing: false });
+  const moving = useRef(false);
+  const startedT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (!SONG) return;
@@ -64,7 +71,17 @@ export default function ReasonsJar() {
       if (!spotEl.current) return;
       api.createController(spotEl.current, { uri: SONG, width: "100%", height: 80 }, (c) => {
         spotRef.current = c;
-        c.addListener("playback_update", (e) => { songPlaying.current = !!e.data && !e.data.isPaused; });
+        c.addListener("playback_update", (e) => {
+          const d = e.data || {};
+          const playing = !d.isPaused;
+          const pos = d.position || 0, dur = d.duration || 0;
+          songPlaying.current = playing;
+          if (playing && pos > 0) clearTimeout(startedT.current);
+          // A track has finished when it stops at (or jumps back from) its end; then the next one starts.
+          const ended = dur > 0 && ((pos >= dur - 300) || (!playing && last.current.playing && last.current.pos >= last.current.dur - 2500));
+          last.current = { pos, dur, playing };
+          if (ended) nextSong();
+        });
       });
     };
     const sc = document.createElement("script");
@@ -76,6 +93,28 @@ export default function ReasonsJar() {
     if (songTried.current || !spotRef.current || !soundRef.current) return;
     songTried.current = true;
     try { spotRef.current.play(); } catch {}
+  };
+  // Load a track and play it; if it hasn't started after a while, use its stand-in or move on.
+  const playUri = (uri: string) => {
+    const c = spotRef.current;
+    if (!c) return;
+    last.current = { pos: 0, dur: 0, playing: false };
+    try { c.loadUri(uri); } catch { return; }
+    setTimeout(() => { moving.current = false; if (soundRef.current) { try { c.play(); } catch {} } }, 900);
+    clearTimeout(startedT.current);
+    startedT.current = setTimeout(() => {
+      if (songPlaying.current || !soundRef.current) return;
+      const t = SONGS[track.current];
+      if (t?.alt && !usedAlt.current) { usedAlt.current = true; playUri(t.alt); }
+      else nextSong();
+    }, 9000);
+  };
+  const nextSong = () => {
+    if (moving.current || track.current >= SONGS.length - 1) return;
+    moving.current = true;
+    track.current += 1;
+    usedAlt.current = false;
+    playUri(SONGS[track.current].uri);
   };
   const total = TOTAL;
 
@@ -246,14 +285,18 @@ export default function ReasonsJar() {
   const left = total - seen.length;
   const done = total > 0 && left === 0 && !card;
   const toWall = () => wallRef.current?.scrollIntoView({ behavior: "smooth" });
+  const seeAll = () => { setAll(true); setTimeout(toWall, 60); };
   const wall: ({ k: string; n: number; text: string } | { k: string; n: number; photo: [string, string] })[] = [];
-  seen.slice(0, shelf).forEach((text, i) => {
+  const shelved = seen.slice(0, shelf);
+  const order = all ? [...shelved, ...REASONS.filter((r) => !shelved.includes(r))] : shelved;
+  order.forEach((text, i) => {
     if (text === CLOSER) return;
-    wall.push({ k: `n${i + 1}`, n: i + 1, text });
+    wall.push({ k: i < shelf ? `n${i + 1}` : `u${REASONS.indexOf(text)}`, n: i + 1, text });
     const p = collagePhoto(i + 1);
     if (p) wall.push({ k: `p${i + 1}`, n: i + 1, photo: p });
   });
-  const closerIn = !!CLOSER && seen.slice(0, shelf).includes(CLOSER);
+  const closerIn = !!CLOSER && (all || shelved.includes(CLOSER));
+  const showWall = shelf > 0 || all;
   const closerN = seen.indexOf(CLOSER) + 1;
   const rows = Math.max(1, Math.ceil(left / 5));
   const h = Math.min(15, 140 / rows);
@@ -354,15 +397,17 @@ export default function ReasonsJar() {
           {SAMPLE && <p className={s.small}>Sample notes for now. {FROM}&apos;s real ones go here.</p>}
           <div className={s.foot}>
             <button className={s.snd} onClick={toggleSound} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
+            {!done && <button className={s.snd} onClick={seeAll}>See them all {"\u2193"}</button>}
             <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>
           </div>
         </section>
       </main>
 
-      {shelf > 0 && (
+      {showWall && (
         <section ref={wallRef} className={s.wallsec} aria-labelledby="mom-wall">
-          <h2 id="mom-wall" className={s.wallh}>{done ? `All ${total} reasons` : "Read so far"}</h2>
-          <p className={s.sub}>{done ? "Every note from the jar, with some of my favourite photos of us." : `${shelf} of ${total}. Each note you read lands here.`}</p>
+          <h2 id="mom-wall" className={s.wallh}>{done || all ? `All ${total} reasons` : "Read so far"}</h2>
+          <p className={s.sub}>{done || all ? "Every note from the jar, with some of my favourite photos of us." : `${shelf} of ${total}. Each note you read lands here.`}</p>
+          <button className={`${s.small} ${s.left} ${s.down}`} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>{"\u2191"} Back to the jar</button>
           <div className={s.wall}>
             {wall.map((it) => {
               const style = { ["--r" as string]: `${((rnd(it.n * 3 + ("photo" in it ? 1 : 0)) - 0.5) * ("photo" in it ? 12 : 5)).toFixed(1)}deg`, ["--paper" as string]: PAPER[(it.n - 1) % PAPER.length] };
@@ -379,7 +424,7 @@ export default function ReasonsJar() {
             })}
             {closerIn && <p data-k={`n${closerN}`} className={`${s.cnote} ${s.cclose} ${closerN === landing ? s.arriving : ""}`} style={{ ["--r" as string]: "-1deg", ["--paper" as string]: PAPER[(closerN - 1) % PAPER.length] }}>{CLOSER}</p>}
           </div>
-          {done && <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>}
+          {(done || all) && <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>}
         </section>
       )}
 

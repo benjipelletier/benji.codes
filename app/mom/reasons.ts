@@ -77,7 +77,14 @@ export const PHOTO_EVERY = 2;
 
 // Background song from Spotify, started on her first tap of the jar ("" for none).
 // Visitors not signed in to Spotify may only hear a 30-second preview.
-export const SONG = "spotify:track:3U5JVgI2x4rDyHGObzJfNf"; // Unwritten, Natasha Bedingfield
+// Played in order, one after another. `alt` stands in if a track won't play where she is.
+export const SONGS: { uri: string; alt?: string }[] = [
+  { uri: "spotify:track:3U5JVgI2x4rDyHGObzJfNf" }, // Unwritten, Natasha Bedingfield
+  { uri: "spotify:track:6eiRFdTx81hfWjvXCh3skM" }, // Polka dziadek, Pawel Sobota (accordion)
+  { uri: "spotify:track:6UpnIAwDBvhkQmtPqcV1TA" }, // Beethoven, Ode to Joy from Symphony No. 9, Solti and the LSO
+  { uri: "spotify:track:7qtM492xyqdbh2vt5vBKaD", alt: "spotify:track:1X5rFntSS49V3u3skEsScv" }, // 好久不見, Eason Chan (alt: Shan Yichun's cover)
+];
+export const SONG = SONGS[0]?.uri ?? "";
 export const PHOTOS: [src: string, caption: string][] = [
   ["/mom/photos/2022-07-radio-city-day.jpg", "Radio City in the sun, 2022"],
   ["/mom/photos/2019-12-xmas-tree.jpg", "Under the big tree, Dec 2019"],
