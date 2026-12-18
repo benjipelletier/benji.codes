@@ -59,6 +59,8 @@ export default function ReasonsJar() {
   const songTried = useRef(false);
   const spotEl = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false); // "see them all": the whole collage without opening each note
+  const [sure, setSure] = useState(false); // first tap on "put them back" asks again
+  const sureT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const track = useRef(0); // which of SONGS is loaded
   const usedAlt = useRef(false);
   const last = useRef({ pos: 0, dur: 0, playing: false });
@@ -286,6 +288,14 @@ export default function ReasonsJar() {
   const done = total > 0 && left === 0 && !card;
   const toWall = () => wallRef.current?.scrollIntoView({ behavior: "smooth" });
   const seeAll = () => { setAll(true); setTimeout(toWall, 60); };
+  const putBack = () => {
+    clearTimeout(sureT.current);
+    if (!sure) { setSure(true); sureT.current = setTimeout(() => setSure(false), 6000); return; }
+    setSure(false);
+    try { localStorage.removeItem(KEY); } catch {}
+    seenRef.current = []; setSeen([]); setShelf(0); setAll(false); setLanding(0); setCard(null); setHint("Tap the jar");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const wall: ({ k: string; n: number; text: string } | { k: string; n: number; photo: [string, string] })[] = [];
   const shelved = seen.slice(0, shelf);
   const order = all ? [...shelved, ...REASONS.filter((r) => !shelved.includes(r))] : shelved;
@@ -425,6 +435,13 @@ export default function ReasonsJar() {
             {closerIn && <p data-k={`n${closerN}`} className={`${s.cnote} ${s.cclose} ${closerN > 0 && closerN === landing ? s.arriving : ""}`} style={{ ["--r" as string]: "-1deg", ["--paper" as string]: PAPER[(closerN - 1) % PAPER.length] }}>{CLOSER}</p>}
           </div>
           {(done || all) && <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>}
+          {shelf > 0 && (
+            <div className={s.again}>
+              <button className={`${s.small} ${s.down} ${s.left}`} onClick={putBack}>{sure ? `Yes, put all ${total} back` : "Put the notes back in the jar"}</button>
+              {sure && <button className={`${s.small} ${s.down} ${s.left}`} onClick={() => { clearTimeout(sureT.current); setSure(false); }}>Keep them</button>}
+              {sure && <p className={s.sub}>This empties the collage so you can read them all again.</p>}
+            </div>
+          )}
         </section>
       )}
 
