@@ -40,4 +40,6 @@
 .b{font:600 16px var(--f-sans),sans-serif;min-height:44px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;color:#2a2160}
 .b1{background:var(--sun)}.b2{background:transparent;box-shadow:inset 0 0 0 2px rgba(42,33,96,.28)}
 .b:focus-visible{outline:3px solid #2a2160;outline-offset:3px}
+@media (max-width:700px){.root{--ms:clamp(60px,17vw,110px)}.main{padding-top:calc(var(--ms) + 18px)}.stage{width:min(64vw,300px,38svh)}}
+.hint,.left{background:rgba(16,14,48,.62);padding:2px 12px;border-radius:999px}
 @media (prefers-reduced-motion:reduce){.root *{animation:none!important}}

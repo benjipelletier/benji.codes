@@ -263,7 +263,7 @@ export default function ReasonsJar() {
             <div ref={flyRef} className={s.flyer} />
           </div>
           <p className={s.hint}>{hint}</p>
-          <p className={s.small}>{left ? `${left} of ${total} notes left in the jar` : "The jar is empty. Tap or shake to fill it back up."}</p>
+          <p className={`${s.small} ${s.left}`}>{left ? `${left} of ${total} notes left in the jar` : "The jar is empty. Tap or shake to fill it back up."}</p>
           {SONG && <div className={s.song}><div ref={spotEl} /></div>}
           <button className={s.snd} onClick={toggleSound} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
           {SAMPLE && <p className={s.small}>Sample notes for now. {FROM}&apos;s real ones go here.</p>}
