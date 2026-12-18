@@ -148,7 +148,7 @@ export default function ReasonsJar() {
         el.querySelectorAll("button").forEach((b) => b.parentElement?.remove());
         el.querySelectorAll<HTMLElement>("*").forEach((c) => { c.style.animation = "none"; });
         Object.assign(el.style, { position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, margin: "0", zIndex: "8", pointerEvents: "none", animation: "none", transformOrigin: "0 0" });
-        document.body.appendChild(el);
+        (src.closest('[role="dialog"]')?.parentElement ?? document.body).appendChild(el);
         flights.current.push({ el, from, key });
       }
     }
