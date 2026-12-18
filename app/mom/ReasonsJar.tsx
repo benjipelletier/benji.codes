@@ -422,7 +422,7 @@ export default function ReasonsJar() {
                 <p key={it.k} data-k={it.k} className={`${s.cnote} ${cls}`} style={style}>{it.text}</p>
               );
             })}
-            {closerIn && <p data-k={`n${closerN}`} className={`${s.cnote} ${s.cclose} ${closerN === landing ? s.arriving : ""}`} style={{ ["--r" as string]: "-1deg", ["--paper" as string]: PAPER[(closerN - 1) % PAPER.length] }}>{CLOSER}</p>}
+            {closerIn && <p data-k={`n${closerN}`} className={`${s.cnote} ${s.cclose} ${closerN > 0 && closerN === landing ? s.arriving : ""}`} style={{ ["--r" as string]: "-1deg", ["--paper" as string]: PAPER[(closerN - 1) % PAPER.length] }}>{CLOSER}</p>}
           </div>
           {(done || all) && <p className={s.sign}>{"\u2764\ufe0f"} {FROM}</p>}
         </section>
