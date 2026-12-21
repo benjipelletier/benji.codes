@@ -110,6 +110,9 @@ const nextConfig: NextConfig = {
   // chongfuxi's ingest route reads these from disk at run time, where the
   // bundler can't see them: the SQLite reader's wasm and the dictionary.
   outputFileTracingIncludes: {
+    // Hanzillion's page and its submit check read the day files at run time.
+    "/hanzillion": ["./hanzillion/src/page.html", "./hanzillion/days/*.json"],
+    "/api/hanzillion/submit": ["./hanzillion/days/*.json"],
     // 龙库 is backed by 重复习: adding a word there adds it to the deck (the
     // dictionary), and anything that changes the deck links chengyu into 龙库
     // (longku's idiom list).

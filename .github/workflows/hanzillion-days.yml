@@ -1,0 +1,29 @@
+# Keeps Hanzillion three weeks ahead: builds any missing day files from open
+# data and commits them, which redeploys the site. Days that already exist are
+# never changed. Free (GitHub-hosted runner); needs no keys.
+name: Hanzillion days
+on:
+  schedule:
+    - cron: "0 12 * * 1" # Mondays, 7 or 8 AM New York
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: hanzillion-days
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r hanzillion/scripts/requirements.txt
+      - run: bash hanzillion/scripts/fetch_data.sh "$RUNNER_TEMP/hzraw"
+      - run: HZ_RAW="$RUNNER_TEMP/hzraw/" python3 -I hanzillion/scripts/gen.py hanzillion/days --ahead 21
+      - name: Commit new days
+        run: |
+          git add hanzillion/days
+          if git diff --cached --quiet; then echo "No new days."; exit 0; fi
+          last=$(ls hanzillion/days | tail -1 | cut -c1-10)
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "hanzillion: days through $last"
+          git push
