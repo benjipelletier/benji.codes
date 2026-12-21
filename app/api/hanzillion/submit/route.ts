@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const HAN = /^[\u3400-\u9fff]{1,12}$/;
 
 export async function POST(req: NextRequest) {
-  if (!hasDb()) return Response.json({ ok: false, reason: "not collecting yet" }, { status: 503 });
+  if (!hasDb()) return Response.json({ ok: false, reason: "not collecting yet" });
   let body: { date?: unknown; res?: unknown };
   try { body = await req.json(); } catch { return Response.json({ ok: false }, { status: 400 }); }
   const date = typeof body.date === "string" ? body.date : "";

@@ -8,7 +8,7 @@ import { nyDate } from "../day";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  if (!hasDb()) return Response.json({ n: 0 }, { status: 404 });
+  if (!hasDb()) return Response.json({ n: 0 }); // not collecting yet; the page keeps its estimate
   const date = req.nextUrl.searchParams.get("date") || nyDate();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return Response.json({ n: 0 }, { status: 400 });
   const sql = getDb();

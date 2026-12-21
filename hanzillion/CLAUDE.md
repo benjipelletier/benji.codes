@@ -22,7 +22,7 @@ pseudo-3D shaft and extruded rotating glyphs.
    Day files are outside `public/`, so the site never serves a future day
    (but the repo is public, so they can be read on GitHub).
 3. When a player finishes, the page posts to `/api/hanzillion/submit` and
-   reads `/api/hanzillion/stats`. Both stay off (503/404) until
+   reads `/api/hanzillion/stats`. Both stay off (they answer `ok: false` / `n: 0`) until
    `HANZILLION_DATABASE_URL` (Neon) is set and `db/schema.sql` has been run.
    Submit re-scores answers from the day file and stores the total, how many
    chose each listed answer, and unlisted tries (a review queue).
