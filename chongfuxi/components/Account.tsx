@@ -2,7 +2,7 @@
 
 // Who is here, at the right of the header, and the pages that aren't tabs:
 // the owner's 笨鸡 (anyone else's initial, or a menu button when signed out)
-// opens a small menu with Stats and Settings (taken off the tab bar, which the
+// opens a small menu with the Catalogue, Level, Stats and Settings (taken off the tab bar, which the
 // owner found cluttered), then the address and Sign out, or Sign in.
 
 import { useEffect, useRef, useState } from "react";
@@ -12,10 +12,11 @@ import { message, useBackLayer } from "./shared";
 import { TabIcon } from "./TabIcon";
 
 /** The pages kept in this menu rather than on the tab bar. */
-export type MenuPage = "catalog" | "stats" | "settings";
+export type MenuPage = "catalog" | "level" | "stats" | "settings";
 const PAGES: Array<{ key: MenuPage; label: string; sub: string; owner?: boolean }> = [
   // The owner's only: the titles and blurbs are other people's.
   { key: "catalog", label: "Catalogue", sub: "Novels to read, levelled for you", owner: true },
+  { key: "level", label: "Level", sub: "CEFR estimate, tiers, milestones" },
   { key: "stats", label: "Stats", sub: "Reviews, retention, forecast" },
   { key: "settings", label: "Settings", sub: "Bring words in, algorithm, bugs" },
 ];

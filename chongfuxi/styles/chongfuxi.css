@@ -3885,67 +3885,67 @@ label.cf-kind {
  * from the covers: 1 yellow, 2 teal, 3 orange, 4 red, 5 navy, 6 purple. HSK 3.0
  * reuses them for its first six levels; its 7-9 band takes the dark green the
  * owner picked for it (matched by eye from a swatch, so adjust if it is off). */
-.cf-level.is-l1 {
+:is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l1 {
   --cf-level: #f1af1e;
 }
 
-.cf-level.is-l2 {
+:is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l2 {
   --cf-level: #207b92;
 }
 
-.cf-level.is-l3 {
+:is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l3 {
   --cf-level: #e66a08;
 }
 
-.cf-level.is-l4 {
+:is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l4 {
   --cf-level: #b51018;
 }
 
-.cf-level.is-l5 {
+:is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l5 {
   --cf-level: #193d72;
 }
 
-.cf-level.is-l6 {
+:is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l6 {
   --cf-level: #673467;
 }
 
-.cf-level.is-l7 {
+:is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l7 {
   --cf-level: #1d6e60;
 }
 
 /* On the dark surface the three darkest covers would vanish into the track,
  * so they are lifted there: the same hues, lighter. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .cf-level.is-l4 {
+  :root:not([data-theme="light"]) :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l4 {
     --cf-level: #d93a40;
   }
 
-  :root:not([data-theme="light"]) .cf-level.is-l5 {
+  :root:not([data-theme="light"]) :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l5 {
     --cf-level: #4a78c4;
   }
 
-  :root:not([data-theme="light"]) .cf-level.is-l6 {
+  :root:not([data-theme="light"]) :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l6 {
     --cf-level: #a45fa4;
   }
 
-  :root:not([data-theme="light"]) .cf-level.is-l7 {
+  :root:not([data-theme="light"]) :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l7 {
     --cf-level: #2f9482;
   }
 }
 
-:root[data-theme="dark"] .cf-level.is-l4 {
+:root[data-theme="dark"] :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l4 {
   --cf-level: #d93a40;
 }
 
-:root[data-theme="dark"] .cf-level.is-l5 {
+:root[data-theme="dark"] :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l5 {
   --cf-level: #4a78c4;
 }
 
-:root[data-theme="dark"] .cf-level.is-l6 {
+:root[data-theme="dark"] :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l6 {
   --cf-level: #a45fa4;
 }
 
-:root[data-theme="dark"] .cf-level.is-l7 {
+:root[data-theme="dark"] :is(.cf-level, .cf-lv-hsk, .cf-ms.is-core).is-l7 {
   --cf-level: #2f9482;
 }
 
@@ -16597,5 +16597,425 @@ button.cf-how-text {
 
 .cf-receipt-add .cf-error {
   grid-column: 1 / -1;
+  font-size: 13px;
+}
+
+/* Level (LevelPanel.tsx): the owner's Mandarin level, from the words known. */
+.cf-lv {
+  padding-bottom: 24px;
+}
+.cf-lv-hero {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin-top: 14px;
+  padding: 18px 16px 16px;
+  border: 1px solid var(--cf-rule);
+  border-radius: var(--cf-radius);
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow);
+}
+.cf-lv-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--cf-accent);
+  color: var(--cf-on-accent);
+}
+.cf-lv-badge b {
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.cf-lv-hero.is-b0 .cf-lv-badge b {
+  font-size: 17px;
+}
+.cf-lv-badge small {
+  margin-top: 3px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.cf-lv-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cf-lv-band {
+  color: var(--cf-ink-soft);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cf-lv-name h2 {
+  margin: 2px 0 0;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.cf-lv-py {
+  color: var(--cf-ink-soft);
+  font-size: 14px;
+}
+.cf-lv-en {
+  margin-top: 2px;
+  font-size: 17px;
+  font-weight: 650;
+}
+.cf-lv-name p {
+  margin: 4px 0 0;
+  color: var(--cf-ink-soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.cf-lv-can {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-sunken);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.cf-lv-stats {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+  color: var(--cf-ink-soft);
+  font-size: 13px;
+}
+.cf-lv-stats b {
+  color: var(--cf-ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cf-lv-next {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+}
+.cf-lv-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--cf-sunken);
+  overflow: hidden;
+}
+.cf-lv-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--cf-accent);
+}
+.cf-lv-next.is-held .cf-lv-bar i {
+  background: var(--cf-warn);
+}
+.cf-lv-hero .cf-zh,
+.cf-lv-held p .cf-zh {
+  font-size: 1.1em;
+  line-height: inherit;
+}
+.cf-lv-name h2.cf-zh {
+  font-size: 32px;
+  line-height: 1.15;
+}
+.cf-lv-next small {
+  display: block;
+  margin-top: 6px;
+  color: var(--cf-ink-soft);
+  font-size: 13px;
+}
+
+.cf-lv-held {
+  margin-top: 14px;
+  padding: 4px 14px 12px;
+  border: 1px solid var(--cf-warn);
+  border-radius: var(--cf-radius);
+  background: color-mix(in srgb, var(--cf-warn) 7%, transparent);
+}
+.cf-lv-held p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cf-lv-sub {
+  display: block;
+  margin: 10px 0 6px;
+  color: var(--cf-ink-soft);
+  font-size: 12px;
+}
+.cf-lv-missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cfx .cf-lv-missing button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 3px 10px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface);
+  color: var(--cf-ink);
+}
+.cf-lv-missing b {
+  font-size: 17px;
+  line-height: 1.2;
+}
+.cf-lv-missing small {
+  color: var(--cf-ink-faint);
+  font-size: 11px;
+}
+
+.cf-lv-ladder,
+.cf-lv-ladder ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cf-lv-rung-band {
+  margin-bottom: 6px;
+  padding: 8px 12px 4px;
+  border: 1px solid var(--cf-rule);
+  border-radius: var(--cf-radius);
+  background: var(--cf-surface);
+}
+.cf-lv-rung-band.is-here {
+  border-color: var(--cf-accent);
+}
+.cf-lv-band-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 4px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.cf-lv-band-h .cf-zh {
+  font-size: 16px;
+}
+.cf-lv-chip {
+  align-self: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--cf-sunken);
+  color: var(--cf-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+.cf-lv-rung-band.is-here .cf-lv-chip {
+  background: var(--cf-accent);
+  color: var(--cf-on-accent);
+}
+.cf-lv-rung {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding-left: 2px;
+}
+/* The rail behind the dots, from the first to the last. */
+.cf-lv-rung-band ol {
+  position: relative;
+}
+.cf-lv-rung-band ol::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 20px;
+  bottom: 20px;
+  width: 2px;
+  background: var(--cf-rule-strong);
+}
+.cf-lv-dot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--cf-rule-strong);
+  border-radius: 50%;
+  background: var(--cf-surface);
+}
+.cf-lv-rung.is-past .cf-lv-dot {
+  border-color: var(--cf-accent);
+  background: var(--cf-accent);
+}
+.cf-lv-rung.is-now .cf-lv-dot {
+  border-color: var(--cf-accent);
+  box-shadow: 0 0 0 4px var(--cf-accent-soft);
+}
+.cf-lv-rung-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.cf-lv-rung-name b {
+  font-size: 16px;
+}
+.cf-lv-rung-name span {
+  color: var(--cf-ink-soft);
+  font-size: 13px;
+}
+.cf-lv-rung.is-ahead .cf-lv-rung-name {
+  opacity: 0.6;
+}
+.cf-lv-rung.is-now .cf-lv-rung-name b {
+  color: var(--cf-accent);
+}
+.cf-lv-rung small {
+  flex: none;
+  color: var(--cf-ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cf-lv-rung.is-now small {
+  color: var(--cf-accent);
+  font-weight: 650;
+}
+
+.cf-lv-core {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cf-lv-core li {
+  display: grid;
+  grid-template-columns: 62px 1fr 92px;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.cf-lv-core-n {
+  font-size: 13px;
+  font-weight: 650;
+}
+.cf-lv-core-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--cf-sunken);
+}
+.cf-lv-core-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--cf-level, var(--cf-accent));
+}
+.cf-lv-core-bar em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--cf-ink);
+  opacity: 0.55;
+}
+.cf-lv-core small {
+  font-size: 13px;
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cf-lv-core small span {
+  color: var(--cf-ink-faint);
+  font-size: 11px;
+  font-weight: 400;
+}
+.cf-lv-note,
+.cf-lv-foot {
+  margin: 8px 0 0;
+  color: var(--cf-ink-faint);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.cf-lv-foot {
+  margin-top: 22px;
+}
+
+.cf-lv-ms-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.cf-lv-ms {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  color: var(--cf-ink-soft);
+}
+.cf-lv-ms b {
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.cf-lv-ms-en {
+  font-size: 13px;
+  font-weight: 650;
+}
+.cf-lv-ms small {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--cf-ink-faint);
+}
+.cf-lv-ms p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--cf-ink-faint);
+}
+.cf-lv-ms.is-got {
+  border: 1px solid var(--cf-rule);
+  background: var(--cf-surface);
+  color: var(--cf-ink);
+}
+.cf-lv-ms.is-got small {
+  color: var(--cf-up);
+  font-weight: 650;
+}
+.cf-lv-ms.is-got p {
+  color: var(--cf-ink-soft);
+}
+.cf-lv-ms.is-core.is-got {
+  border-left: 4px solid var(--cf-level, var(--cf-accent));
+}
+
+/* The level's milestones in a milestone list: the round in the accent, a core's in its HSK colour. */
+.cf-ms.is-level .cf-ms-icon {
+  background: var(--cf-accent-soft);
+  color: var(--cf-accent);
+  font-size: 12px;
+  letter-spacing: -0.02em;
+}
+.cf-ms.is-core .cf-ms-icon {
+  background: var(--cf-level, var(--cf-accent));
+  color: #fff;
+}
+.cf-ms-py {
+  color: var(--cf-ink-soft);
   font-size: 13px;
 }

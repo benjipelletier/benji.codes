@@ -48,7 +48,7 @@ check every screen at 360px wide first.
   renamed it; an old `tab=import` address still opens it) were tabs too
   until the owner found six "hella cluttered": they are now rows of the
   header's menu (`MenuPage` in `components/Account.tsx`), after the owner's
-  Catalogue (see The catalogue), each
+  Catalogue (see The catalogue) and Level (see Level), each
   with its tab icon and a line under it, still pages in the address
   (`tab=stats`, `tab=settings`) that back leaves for Review.
   The header holds the title and one quiet line (`Glance` in
@@ -1196,6 +1196,74 @@ notes), `app/api/chongfuxi/mixups.ts`. No model, only what is kept:
   Compare › opening that Synonyms group. A pair with synonyms is drawn as
   a network; only bare pairs stay rows.
 
+## Level: a CEFR estimate, tiers and milestones
+
+Asked for by the owner in December 2026: "a tiering system that shows my
+general Mandarin level with milestones. It should estimate a CEFR level (A1
+to C2) and also give each tier and milestone our own quirky names, all based
+on the vocab I know in the app". A page in the header's menu, Level
+(`tab=level`, `components/LevelPanel.tsx`, its icon steps with 级; 级 was
+added to the WenKai glyphs in the layout), readable by anyone like Stats,
+milestone dates the owner's only. The tiers and the rules are in
+`lib/level.ts`, the counts in `app/api/chongfuxi/level.ts` (route `level`).
+
+- **Known** is a deck word not suspended (names left out), as everywhere.
+  **Solid** is one whose Read card is `SOLID_DAYS` (21) stable, shown
+  beside it.
+- **The yardstick is HSK 3.0** (Pleco's "HSK 3.0/Level N" lists): each
+  word counted once, at its lowest level, total over deck and listed rows.
+  Its cumulative sizes (500 / 1,272 / 2,245 / 3,245 / 4,316 / 5,456 /
+  11,092) set the tiers' word counts, and the usual CEFR alignment, which
+  is not official, sets the bands: HSK 1 A1, 2 A2, 3–4 B1, 5 B2, 6 C1,
+  7–9 C2, with Pre-A1 below.
+- **Placed by the lower of two** (`place`): the count of words against
+  each tier's `words`, and the core: a tier holds only once `CORE_SHARE`
+  (85%) of HSK 3.0's words at levels 1 to the tier's `core` are known,
+  for it and every tier under it. So 3,000 words from dramas without the
+  everyday core doesn't read as B1. With no HSK lists the count alone
+  places it. When the core holds it back, the page says what the count
+  alone would give, the share and how many more words reach the bar
+  (`need`), and the 12 commonest missing core words (wordfreq), each
+  opening its page.
+- **Names follow a chicken, egg to phoenix**, for 笨鸡 (Benji): bands 蛋
+  Egg (Pre-A1), 小鸡 Chick (A1), 半大鸡 Pullet (A2), 大公鸡 Rooster (B1),
+  斗鸡 Fighting Rooster (B2), 金鸡 Golden Rooster (C1), 凤凰 Phoenix (C2);
+  21 tiers, three a band, from 生鸡蛋 Raw Egg and 茶叶蛋 Tea Egg through 走地鸡
+  Free-Ranger, 打鸣 First Crow, 闻鸡起舞 Dawn Drillmaster, 鹤立鸡群 Crane Among
+  Chickens and 山鸡变凤凰 Pheasant to Phoenix to 凤毛麟角 Rare as Phoenix
+  Feathers, each with its pinyin and a line (`TIERS`, `BANDS`, each band
+  with what it means one can do).
+- **Milestones** (`COUNT_MILESTONES`, `CORE_MILESTONES`): counts of words
+  named for number puns and sayings (100 一百分 Full Marks, 250 二百五, 520
+  我爱你, 666 六六六, 1000 千里之行, 1314 一生一世, 2000 千锤百炼, 3000 弱水三千,
+  5000 上下五千年, 8888 发发发发, 10000 万事如意), and HSK 3.0's core up to
+  each level held (一级棒, 二话不说, 三生有幸, 四平八稳, 五体投地, 六六大顺, 九九归一
+  for 7–9; only for a level the lists have words at, `coreHeld`).
+- **Kept as milestones** (kinds `tier`, `count`, `core` in
+  `chongfuxi_milestone`, beside lists and episodes): after every addition
+  (`levelMilestones` from `addWords`, first among the addition's
+  milestones, with its words) and when the owner opens the page (words
+  learnt or suspended elsewhere move it too). They show on Today's sheet
+  like the others (`MilestoneRow`: the CEFR, the count or the HSK level on
+  the round, a core's in its cover colour), and an undone addition takes
+  them with it. The first time it runs (no `tier:0`, kept as the mark),
+  everything already reached is kept seen and `earlier`, so Today doesn't
+  open on twenty at once, and the milestone list leaves those out.
+- **The page**: the tier (CEFR badge with its step in the band, the
+  Chinese name large, pinyin, English, its line, the band's can-do), words
+  known and solid, a bar to the next tier (amber when it is the core, not
+  the count, that's short); the held-back card; the ladder, every band and
+  tier, reached ones dated (✓ for those reached before it was measured);
+  HSK 3.0's levels as bars in their cover colours with the 85% mark; the
+  milestones as tiles, reached ones solid; a footnote saying it is an
+  estimate from words alone. Settings › Algorithm has a Level group.
+- Tested on a local Postgres (`pgt/level.mts`: placement and the gate,
+  suspended words left out, each word at its lowest level, the first run
+  kept seen, a tier reached by an addition kept unseen with its words,
+  Undo dropping it, held back with its missing words) and in the browser
+  with stubbed replies at 360px, light and dark, from the menu, after a
+  reload, with no sideways scroll.
+
 ## Topics: fluency by subject
 
 Asked for by the owner in December 2026: "track fluency for sub topics,
@@ -1807,8 +1875,9 @@ the design was silent and are still to be confirmed.
   opening its page), once, Nice marking them seen; at once in Before you
   watch when + Add to deck makes the episode ready (marked seen there);
   and every milestone, newest first, at the foot of the New words sheet
-  ("What your words unlocked"). Next ideas: sentences unlocked by a word
-  past a count, an HSK level's share crossing 50% or 90%, a streak.
+  ("What your words unlocked"). The level's tiers, word counts and HSK
+  cores are milestones too (see Level). Next ideas: sentences unlocked by
+  a word past a count, a streak.
 - **Learn** (no longer used; see above): a new word (a Read card never answered, from Pleco
   unscored, an Anki sync, a list or 龙库) stays out of the review and its
   counts until it has been through Learn (`WAITING_TO_LEARN` in

@@ -1,7 +1,8 @@
 "use client";
 
 // What new words unlocked (app/api/chongfuxi/milestones.ts): a list all in
-// the deck, an episode ready to watch. On Today a sheet rises with those not
+// the deck, an episode ready to watch, and the level's (level.ts): a tier, a
+// count of words, HSK 3.0's core up to a level. On Today a sheet rises with those not
 // yet seen, once, the words that reached each a tap from their pages; the
 // New words sheet lists them all. The owner's only.
 
@@ -13,22 +14,45 @@ import { Sheet, fmt, type Shell } from "./shared";
 
 const share = (x: number) => `${Math.floor(x * 1000) / 10}%`;
 
+const LEVEL_KINDS = new Set<Milestone["kind"]>(["tier", "count", "core"]);
+
+/** A count as the icon shows it: 250, 1k, 1.3k, 10k. */
+const short = (n: number) => (n < 1000 ? String(n) : `${Math.round(n / 100) / 10}k`.replace(".0k", "k"));
+
+/** What a milestone's round shows: ✓ a list, ▶ an episode, the CEFR of a tier, the count, HSK's level. */
+function icon(m: Milestone): string {
+  const d = m.detail;
+  if (m.kind === "list") return "✓";
+  if (m.kind === "episode") return "▶";
+  if (m.kind === "tier") return d.cefr === "Pre-A1" ? "蛋" : (d.cefr ?? "级");
+  if (m.kind === "count") return short(d.count ?? Number(m.key));
+  return m.key === "7" ? "7-9" : m.key;
+}
+
+/** The line under a milestone's title. */
+function small(m: Milestone): string {
+  const d = m.detail;
+  if (m.kind === "list") return `${d.list?.split("/").slice(0, -1).join(" › ") || "A list"} · all ${fmt(d.total ?? 0)} words in your deck`;
+  if (m.kind === "episode") return `${d.before != null ? `${share(d.before)} → ` : ""}${share(d.after ?? 0)} of its words known`;
+  if (m.kind === "tier") return `${d.band ?? ""} tier${d.known ? ` at ${fmt(d.known)} words` : ""} · ${d.line ?? ""}`;
+  if (m.kind === "count") return `${fmt(d.count ?? Number(m.key))} words known · ${d.line ?? ""}`;
+  return `${d.core ?? "HSK"} core, 85% known · ${d.line ?? ""}`;
+}
+
 /** One milestone: what it is, what it took, and the words that reached it. */
 export function MilestoneRow({ m }: { m: Milestone }) {
   const d = m.detail;
   const words = d.words ?? [];
+  const level = LEVEL_KINDS.has(m.kind);
   return (
-    <li className={`cf-ms is-${m.kind}`}>
+    <li className={`cf-ms is-${m.kind}${level ? " is-level" : ""}${m.kind === "core" ? ` is-l${m.key}` : ""}`}>
       <span className="cf-ms-icon" aria-hidden="true">
-        {m.kind === "list" ? "✓" : "▶"}
+        {icon(m)}
       </span>
       <span className="cf-ms-body">
         <b className="cf-zh">{m.title}</b>
-        <small>
-          {m.kind === "list"
-            ? `${d.list?.split("/").slice(0, -1).join(" › ") || "A list"} · all ${fmt(d.total ?? 0)} words in your deck`
-            : `${d.before != null ? `${share(d.before)} → ` : ""}${share(d.after ?? 0)} of its words known`}
-        </small>
+        {level && d.pinyin && <span className="cf-ms-py">{d.pinyin}</span>}
+        <small>{small(m)}</small>
         {words.length > 0 && (
           <span className="cf-ms-words">
             <span>{m.kind === "list" ? "Finished by" : "With"}</span>

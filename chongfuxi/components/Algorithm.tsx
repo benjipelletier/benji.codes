@@ -1,7 +1,7 @@
 "use client";
 
 // Settings › Algorithm: the scheduling and queue algorithm as a compact table
-// of its parameters, by stage (FSRS, seeding, Learn, queue, sentences): name,
+// of its parameters, by stage (FSRS, seeding, queue, sentences, revive, level): name,
 // value, name in the code. The owner wanted "how the cookie is made", then
 // only the algorithm, then compact: no prose. The values are the code's
 // constants, imported from lib/, so the page can't drift from what runs.
@@ -13,6 +13,7 @@ import type { QueueNow, QueueWhy, SessionCard } from "@chongfuxi/lib/api";
 import { get, today } from "@chongfuxi/lib/client";
 import { ROLLOVER_HOUR } from "@chongfuxi/lib/day";
 import { CLEAN_READS_TO_RETIRE, CYCLE, DUE_PER_NEW, MISS_EVERY, NEW_PER_WORD, RESCUE_CLEAR, UNANSWERED_EVERY, REVIVED_CLEAN_READS } from "@chongfuxi/lib/review";
+import { BANDS, CORE_SHARE, TIERS, coreLabel } from "@chongfuxi/lib/level";
 import { REVIVE } from "@chongfuxi/lib/revive";
 import {
   FSRS_WEIGHTS,
@@ -177,6 +178,18 @@ const GROUPS: Array<{ title: string; params: Param[] }> = [
       ["Leech", `${REVIVE.leechMisses}+ wrong in all`, "REVIVE.leechMisses"],
       ["Hook shown until", `${RESCUE_CLEAR} Good in a row`, "RESCUE_CLEAR"],
       ["Schedule effect", "None", "rescue.ts"],
+    ],
+  },
+  {
+    title: "Level",
+    params: [
+      ["Known", "Deck words, not suspended", "levelCounts()"],
+      ["Core bar", `${pct(CORE_SHARE)} of HSK 3.0 to the tier's level`, "CORE_SHARE"],
+      ["Placed at", "Lower of words and core", "place()"],
+      ...BANDS.map((b, bi): Param => {
+        const ts = TIERS.filter((t) => t.band === bi);
+        return [`${b.cefr} ${b.en}`, `${fmt(ts[0].words)}+ words${ts[0].core ? ` · core ${coreLabel(ts[0].core)}` : ""}`, "TIERS"];
+      }),
     ],
   },
 ];

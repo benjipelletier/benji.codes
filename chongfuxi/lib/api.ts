@@ -1412,11 +1412,15 @@ export interface ParagraphList {
   paragraphs: Paragraph[];
 }
 
-/** Something new words unlocked (milestones.ts): a list all in the deck, or an episode ready to watch. */
+/**
+ * Something new words unlocked (milestones.ts): a list all in the deck, an
+ * episode ready to watch, or the level's (level.ts): a tier reached, a count
+ * of words, HSK 3.0's core up to a level.
+ */
 export interface Milestone {
   id: number;
-  kind: "list" | "episode";
-  /** The list's path, or the episode's id. */
+  kind: "list" | "episode" | "tier" | "count" | "core";
+  /** The list's path, the episode's id, the tier's index, the count, the core's HSK level. */
   key: string;
   at: number;
   title: string;
@@ -1430,30 +1434,49 @@ export interface Milestone {
     name?: string;
     before?: number | null;
     after?: number;
+    /** The level's: its Chinese name, reading, English name and line. */
+    zh?: string;
+    pinyin?: string;
+    en?: string;
+    line?: string;
+    cefr?: string;
+    band?: string;
+    tier?: number;
+    count?: number;
+    core?: string;
+    /** Words known when it was reached. */
+    known?: number;
+    /** Reached before the level was measured: kept already seen. */
+    earlier?: boolean;
   };
   seen: boolean;
 }
 
-/** Something new words unlocked (milestones.ts): a list all in the deck, or an episode ready to watch. */
-export interface Milestone {
-  id: number;
-  kind: "list" | "episode";
-  /** The list's path, or the episode's id. */
-  key: string;
-  at: number;
-  title: string;
-  detail: {
-    /** The words of the addition that reached it. */
-    words?: string[];
-    list?: string;
-    total?: number;
-    episode?: number;
-    show?: string;
-    name?: string;
-    before?: number | null;
-    after?: number;
-  };
-  seen: boolean;
+/** The owner's Mandarin level (level.ts; the tiers in lib/level.ts). */
+export interface LevelReport {
+  /** Deck words, not suspended. */
+  known: number;
+  /** Of them, with a Read card 21 days stable or more. */
+  solid: number;
+  /** HSK 3.0's words at each level (each word at its lowest), and how many known; empty with no lists. */
+  hsk: Array<{ level: "1" | "2" | "3" | "4" | "5" | "6" | "7-9"; total: number; known: number }>;
+  /** The tier held, and the one the count of words alone would give. */
+  tier: number;
+  bySize: number;
+  /** When HSK 3.0's core holds the tier back. */
+  held: {
+    /** HSK 3.0 levels 1 to this (1–7). */
+    core: number;
+    label: string;
+    /** Its share known now. */
+    share: number;
+    /** Words more to know to reach the bar. */
+    need: number;
+    /** Some of those missing, the commonest first. */
+    words: Array<{ word: string; pinyin: string | null; gloss: string | null }>;
+  } | null;
+  /** When each milestone was reached, by "tier:9", "count:1000", "core:3". */
+  reached: Record<string, { at: number; earlier: boolean }>;
 }
 
 /** A topic's (or node's) fluency: understand and say, 0–1, weighted by how common each word is; how many words; understand per tier (Core … Specialist). */

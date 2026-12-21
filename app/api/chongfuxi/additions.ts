@@ -121,11 +121,16 @@ export async function addWords(
   `) as unknown as Array<{ id: number }>;
   // A chengyu among them joins 龙库.
   await reconcileLongku(sql, owner);
-  // What the words unlocked: lists finished, episodes made ready. Never at the addition's expense.
+  // What the words unlocked: a level, lists finished, episodes made ready. Never at the addition's expense.
   let milestones: Milestone[] = [];
   try {
     const { episodeMilestones } = await import("./episodes");
-    milestones = [...(await listMilestones(sql, owner, fresh, made[0].id)), ...(await episodeMilestones(sql, owner, dict, fresh, made[0].id))];
+    const { levelMilestones } = await import("./level");
+    milestones = [
+      ...(await levelMilestones(sql, owner, made[0].id, fresh)),
+      ...(await listMilestones(sql, owner, fresh, made[0].id)),
+      ...(await episodeMilestones(sql, owner, dict, fresh, made[0].id)),
+    ];
   } catch (e) {
     console.error("milestones failed", e);
   }

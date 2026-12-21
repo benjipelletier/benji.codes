@@ -4,9 +4,10 @@
 // surfaced… what these new words have unlocked for me… start small"). Each
 // is recorded once, when it is first reached, with the addition that
 // reached it (an undone addition takes its milestones with it) and what it
-// took. Two kinds so far:
+// took. Kinds:
 //   list     a word list (an HSK level, a lesson, a song, a Muse list) all in the deck
 //   episode  an episode's words READY_SHARE (98%) known, the share at which it can be watched
+//   tier, count, core   the level's (level.ts): a tier reached, a count of words, HSK 3.0's core up to a level
 // Found after every addition (addWords, additions.ts) and, for episodes, when
 // one is opened (words learnt for the show raise it too). Shown on Today until
 // seen, and listed in the New words sheet. Owner only to read.
@@ -123,11 +124,13 @@ export async function episodeMilestone(
   });
 }
 
-/** The milestones, newest first, or those not yet seen. Owner only. */
+/** The milestones, newest first, or those not yet seen; not the level's kept as reached before it was measured. Owner only. */
 export async function milestones(sql: Sql, owner: string, unseen = false): Promise<Milestone[]> {
   await ensureMilestones(sql);
   const rows = (await sql.query(
-    `select ${COLUMNS} from chongfuxi_milestone where owner_email = $1 ${unseen ? "and seen_at is null" : ""} order by at desc, id desc limit $2`,
+    `select ${COLUMNS} from chongfuxi_milestone where owner_email = $1 ${unseen ? "and seen_at is null" : ""}
+       and not coalesce((detail->>'earlier')::boolean, false)
+     order by at desc, id desc limit $2`,
     [owner, SHOWN],
   )) as unknown as Row[];
   return rows.map(fromRow);

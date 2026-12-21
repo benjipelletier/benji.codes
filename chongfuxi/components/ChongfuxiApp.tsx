@@ -20,6 +20,7 @@ import { TabIcon } from "./TabIcon";
 import { StuckList, useMuseNew } from "./Rescue";
 import { ReviewPanel } from "./ReviewPanel";
 import { StatsPanel } from "./StatsPanel";
+import { LevelPanel } from "./LevelPanel";
 import { WordPageHost } from "./WordWall";
 import { SynonymPageHost } from "./Synonyms";
 import * as aidefs from "@chongfuxi/lib/aidefs";
@@ -28,7 +29,7 @@ import * as outbox from "@chongfuxi/lib/outbox";
 import { routeChoice, setRouteParam } from "@chongfuxi/lib/route";
 import { Loading, Waiting, fmt, message, useBackLayer, useOutbox, type Shell } from "./shared";
 
-const TAB_KEYS = ["review", "cards", "muse", "lookup", "catalog", "stats", "settings"] as const;
+const TAB_KEYS = ["review", "cards", "muse", "lookup", "catalog", "level", "stats", "settings"] as const;
 type Tab = (typeof TAB_KEYS)[number];
 
 // Each icon carries a character of the tab's Chinese name: 复习, 卡片, 思 (Muse), 查, 统计, 设置.
@@ -45,6 +46,8 @@ const TABS: Array<{ key: Tab; label: string }> = [
   // Import) are pages in the header's menu: six tabs were too many for the bar.
   // Things to read, levelled for the owner: a page in the header's menu, the owner's only.
   { key: "catalog", label: "Catalogue" },
+  // The owner's Mandarin level, tiers and milestones, from the words known: a page in the menu.
+  { key: "level", label: "Level" },
   { key: "stats", label: "Stats" },
   { key: "settings", label: "Settings" },
 ];
@@ -188,6 +191,7 @@ export function ChongfuxiApp() {
         {routed && summary?.viewer.configured && tab === "muse" && <StuckList shell={shell} />}
         {routed && summary?.viewer.configured && tab === "lookup" && <LookupPanel shell={shell} routed />}
         {routed && summary?.viewer.configured && tab === "catalog" && <CatalogPanel shell={shell} />}
+        {routed && summary?.viewer.configured && tab === "level" && <LevelPanel shell={shell} />}
         {routed && summary?.viewer.configured && tab === "stats" && <StatsPanel shell={shell} />}
         {routed && summary && tab === "settings" && <SettingsPanel shell={shell} start={settingsPage} />}
       </main>

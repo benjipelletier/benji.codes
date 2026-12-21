@@ -2,7 +2,7 @@
 // its Chinese name set over it. The character carries a halo in the colour
 // behind it (--cf-tab-halo), so it reads where it crosses a line.
 
-export type TabIconKind = "review" | "cards" | "muse" | "lookup" | "catalog" | "stats" | "settings";
+export type TabIconKind = "review" | "cards" | "muse" | "lookup" | "catalog" | "level" | "stats" | "settings";
 
 const GLYPH: Record<TabIconKind, { zh: string; x: number; y: number; size: number }> = {
   review: { zh: "复", x: 16, y: 16.5, size: 16.5 },
@@ -10,6 +10,7 @@ const GLYPH: Record<TabIconKind, { zh: string; x: number; y: number; size: numbe
   muse: { zh: "思", x: 16, y: 15, size: 13 },
   lookup: { zh: "查", x: 13.5, y: 13.5, size: 13.5 },
   catalog: { zh: "看", x: 16, y: 18.5, size: 12.5 },
+  level: { zh: "级", x: 11, y: 11.5, size: 15 },
   stats: { zh: "统", x: 11, y: 11.5, size: 16.5 },
   settings: { zh: "设", x: 16, y: 16, size: 12.5 },
 };
@@ -51,6 +52,14 @@ function Drawing({ kind }: { kind: TabIconKind }) {
           <rect x="23" y="4" width="5.5" height="23.5" rx="1.5" transform="rotate(8 25.75 27.5)" className="cf-ti-fill" />
           <rect x="10" y="7.5" width="12" height="20" rx="2" className="cf-ti-face" />
           <path d="M2 28.5h28" />
+        </>
+      );
+    // Steps climbing to the right: the level, a tier at a time.
+    case "level":
+      return (
+        <>
+          <path className="cf-ti-fill" d="M9.5 27.5v-6h6v-6.5h6V8.5h6.5v19Z" strokeLinejoin="round" />
+          <path d="M3 28.5h26" />
         </>
       );
     // Bars rising to the right, on a baseline.
