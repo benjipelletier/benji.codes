@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>Hanzillion</title>
+<meta name="description" content="A daily Chinese word game. Seven questions, one answer each. The rarer your answer, the deeper you dig, from paper down to oracle bone.">
+<meta property="og:title" content="Hanzillion">
+<meta property="og:description" content="A daily Chinese word game. The rarer your answer, the deeper you dig, from paper down to oracle bone.">
+<meta property="og:url" content="https://benji.codes/hanzillion">
+<meta property="og:site_name" content="benji.codes">
+<meta name="claude:search" content="Hanzillion, a daily Chinese word game. Seven questions, one answer each, and the rarer your answer the deeper you dig, from paper down through silk, bamboo slips, stone and bronze to oracle bone. Drawn as a pseudo-3D dithered shaft with characters that turn in 3D.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;800&family=Noto+Serif+SC:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#130c06;--card:#21170d;--line:#5a4630;--ink:#eadcbf;--dim:#bba98a;--ac:#ff6e4d;--t0:#e8c890;--t1:#e3a6c6;--t2:#b2d27f;--t3:#a3b6cc;--t4:#4fc2a8;--t5:#f4f0e6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Inter Tight',system-ui,sans-serif;overflow-x:clip}
+.zh{font-family:'Noto Serif SC',serif}
+.app{max-width:520px;margin:0 auto;padding:14px 16px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.logo{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.logo .zh{font-size:30px}
+.date{font-size:14px;color:var(--dim);text-align:right}
+.stage{position:relative;border-radius:18px;overflow:hidden;background:#000}
+#cv{display:block;width:100%;aspect-ratio:160/176;image-rendering:pixelated}
+.hud{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;padding:8px 12px;font-size:13px;font-weight:600;color:var(--ink);text-shadow:0 1px 0 #000,0 0 6px #000}
+.strata{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:10px 0 0;padding:0}
+.strata li{background:var(--card);border-radius:10px;text-align:center;padding:6px 0 4px;color:var(--dim);transition:background .2s,color .2s,box-shadow .2s}
+.strata b{display:block;font-family:'Noto Serif SC',serif;font-size:20px;line-height:1.2;color:var(--tc);opacity:.55}
+.strata small{font-size:11px}
+.strata li.passed{box-shadow:inset 0 -3px 0 var(--tc);color:var(--ink)}
+.strata li.passed b{opacity:1}
+.strata li.here{background:var(--tc);color:var(--bg)}
+.strata li.here b{color:var(--bg);opacity:1}
+.panel{margin-top:16px}
+h1{font-size:26px;line-height:1.15;margin:0 0 8px;font-weight:800;letter-spacing:-.01em}
+p{margin:0 0 10px}
+.dim{color:var(--dim)}
+.small{font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.btn{min-height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--ink);color:var(--bg);font-weight:800;font-size:17px}
+.btn.ghost{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.q{font-size:28px;line-height:1.25;margin:6px 0 2px}
+.qpy{font-size:15px;color:var(--dim)}
+.qen{font-size:15px;color:var(--dim);margin-bottom:12px}
+.timer{height:8px;border-radius:4px;background:var(--card);overflow:hidden;margin:10px 0 4px}
+.timer i{display:block;height:100%;background:var(--ink);width:100%;transform-origin:left}
+.timer.low i{background:var(--ac)}
+.tlabel{font-size:13px;color:var(--dim);display:flex;justify-content:space-between}
+form.ans{display:flex;gap:8px;margin-top:12px}
+form.ans input{flex:1;min-height:52px;border-radius:14px;border:0;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink);font:700 22px 'Noto Serif SC',serif;padding:0 14px}
+.res{font-size:30px;font-weight:800;line-height:1.1;margin:0 0 6px}
+.res .zh{font-size:32px}
+.res.bone{color:var(--ac)}
+.ansline{font-size:20px;margin:0 0 4px}
+.score{font-size:44px;font-weight:800;line-height:1;margin:4px 0 6px}
+.score small{font-size:18px;color:var(--dim);font-weight:600}
+table{width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:15px}
+td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.t{font-family:'Noto Serif SC',serif;font-size:18px;text-align:right;white-space:nowrap}
+td.a{font-family:'Noto Serif SC',serif;font-size:17px}
+pre.share{background:var(--card);border-radius:12px;padding:12px;font:15px/1.6 'Noto Serif SC',serif;white-space:pre-wrap;margin:0 0 12px}
+.note{font-size:13px;color:var(--dim);margin-top:18px}
+form.ans[hidden]{display:none}
+form.ans .btn{white-space:nowrap}
+.pass{list-style:none;padding:0;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px}
+.pass li{border-radius:10px;padding:4px 10px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--tc);font-size:14px}
+.pass li b{color:var(--tc);font-size:18px;margin-right:4px}
+.res{color:var(--tc,var(--ink))}
+h2{font-size:18px;margin:26px 0 8px;font-weight:800}
+.pct{font-size:17px;margin:0 0 4px}
+.pct b{color:var(--ac)}
+figure.hist{margin:6px 0 0}
+figure.hist svg{display:block;width:100%;height:auto;touch-action:manipulation}
+figure.hist .bar{fill:var(--dim);opacity:.5}
+figure.hist .bar.you{fill:var(--ac);opacity:1}
+figure.hist .bar.hi{opacity:.85}
+figure.hist .you.bar.hi{opacity:1}
+figure.hist text{fill:var(--dim);font:11px 'Inter Tight',system-ui,sans-serif}
+figure.hist text.lab{fill:var(--ink);font-weight:600}
+figure.hist .base{stroke:var(--line);stroke-width:1}
+figure.hist .hit{fill:transparent;cursor:pointer}
+figure.hist figcaption{font-size:14px;color:var(--dim);min-height:22px;margin-top:4px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}
+.stats div{background:var(--card);border-radius:12px;padding:10px 12px}
+.stats b{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.stats span{font-size:13px;color:var(--dim)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.tabs button{min-width:44px;min-height:44px;border-radius:12px;border:0;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:800}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+.grp{margin:14px 0 0;border-left:3px solid var(--tc);padding-left:10px}
+.grp h3{font-size:14px;font-weight:600;color:var(--dim);margin:0 0 6px}
+.grp h3 .zh{color:var(--tc);font-size:18px;margin-right:4px}
+.words{display:flex;flex-wrap:wrap;gap:5px}
+.words button{border:0;border-radius:8px;background:var(--card);padding:3px 8px;min-height:32px;font:700 17px 'Noto Serif SC',serif;color:var(--ink)}
+.words button.mine{box-shadow:inset 0 0 0 2px var(--ac);color:var(--ac)}
+.more{margin-top:6px;border:0;background:none;color:var(--dim);text-decoration:underline;font-size:14px;min-height:36px;padding:0}
+.rvp{min-height:24px;font-size:15px;color:var(--dim);margin:6px 0 0}
+.rvp .zh{color:var(--ink);font-size:18px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* while playing, the game fits the visible screen: question, timer and answer box on top, the shaft fills what is left above the keyboard */
+body.play{overflow:hidden}
+body.play .app{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100dvh);margin:0 auto;padding:10px 16px;display:flex;flex-direction:column}
+body.play .top{flex:none;order:0;margin-bottom:8px}
+body.play .panel{order:1;flex:0 1 auto;min-height:0;overflow:auto;margin-top:0}
+body.play form.ans{order:2;flex:none;margin-top:8px}
+body.play .strata{order:3;flex:none;margin-top:8px}
+body.play .stage{order:4;flex:1 1 0;min-height:64px;max-height:var(--stmax,9999px);margin-top:8px}
+body.play #cv{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover}
+body.play .hud{inset:0 0 auto 0}
+body.play .q{margin-top:0}
+body.kbd .app{padding-top:6px;padding-bottom:6px}
+body.kbd .top{display:none}
+body.kbd .q{font-size:21px;line-height:1.2}
+body.kbd .qpy,body.kbd .qen{font-size:13px;line-height:1.3;margin:0}
+body.kbd .timer{margin:6px 0 2px;height:6px}
+body.kbd .tlabel{font-size:12px}
+body.kbd form.ans input{min-height:46px;font-size:20px}
+body.kbd form.ans .btn{min-height:46px;padding:0 16px}
+body.kbd .strata{margin-top:6px}
+body.kbd .strata li{padding:2px 0}
+body.kbd .strata b{font-size:15px}
+body.kbd .strata small{display:none}
+body.kbd .stage{margin-top:6px;border-radius:12px}
+body.kbd .res{font-size:22px}
+body.kbd .res .zh{font-size:24px}
+body.kbd .ansline{font-size:17px;margin:0}
+body.kbd .panel p{margin-bottom:4px}
+body.kbd .pass{margin:4px 0}
+body.kbd .pass li{font-size:12px;padding:2px 7px}
+body.kbd .pass li b{font-size:15px}
+body.kbd .hint{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+<header class="top"><div class="logo" aria-label="Hanzillion"><span class="zh">汉字</span>llion</div><div class="date" id="date"></div></header>
+<div class="stage"><canvas id="cv" width="160" height="176" aria-hidden="true"></canvas><div class="hud" id="hud"></div></div>
+<ol class="strata" id="strata" aria-label="Layers, from shallow to deep"></ol>
+<section class="panel" id="panel" aria-live="polite"></section>
+<form class="ans" id="f" autocomplete="off" hidden><label class="sr" for="in">Your answer</label><input id="in" lang="zh" placeholder="输入答案" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" type="submit" id="fb">挖</button></form>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const TS=new Map(),tsa=Array.from(D.ts);for(let i=0;i+1<tsa.length;i+=2)TS.set(tsa[i],tsa[i+1]);
+const TI=[
+{zh:'纸',g:'纸',en:'paper',era:'东汉',ago:'about 1,900 years ago',pts:10},
+{zh:'帛',g:'帛',en:'silk',era:'战国',ago:'about 2,300 years ago',pts:25},
+{zh:'竹简',g:'简',en:'bamboo slips',era:'战国',ago:'about 2,400 years ago',pts:40},
+{zh:'石',g:'石',en:'stone',era:'春秋',ago:'about 2,600 years ago',pts:60},
+{zh:'青铜',g:'铜',en:'bronze',era:'西周',ago:'about 2,900 years ago',pts:80},
+{zh:'甲骨',g:'甲',en:'oracle bone',era:'商',ago:'about 3,200 years ago',pts:100}];
+const RD=D.rounds.map(r=>{const m=new Map();r.tiers.forEach((s,t)=>{if(s)s.split(',').forEach(w=>m.set(w,t))});return Object.assign({},r,{map:m,top:r.tiers[0].split(',').slice(0,3)})});
+const DAY='2026-12-21',DAYLABEL='12月21日',KEY='hanzillion-'+DAY;
+const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('#date').textContent=DAYLABEL+' · sample day';
+
+/* ---------- canvas ---------- */
+const W=160,H=176,T=40,B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const cv=$('#cv'),ctx=cv.getContext('2d'),img=ctx.createImageData(W,H);
+const Vb=new Float32Array(W*H),Ab=new Uint8Array(W*H),Zb=new Float32Array(W*H),Kb=new Uint8Array(W*H);
+const FG=[234,220,191],BG=[19,12,6],AC=[255,110,77];
+const TH=['#e8c890','#e3a6c6','#b2d27f','#a3b6cc','#4fc2a8','#f4f0e6'];
+const TC=TH.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))).concat([AC]);
+const hx=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s)};
+const tex=(k,x,y)=>{switch(k){
+case 0:return .12+.18*hx(Math.floor(x),Math.floor(y))+(Math.abs(Math.sin(x*.21+y*.05))<.04?.22:0);
+case 1:{const a=Math.floor(x),b=Math.floor(y);return((a+b)%4==0||(a-b+4000)%4==0)?.46:.12}
+case 2:{const s=((x%11)+11)%11;return s<1.6?.03:(((y%30)+30)%30<1.6)?.6:.22+.08*Math.sin(y*.12+Math.floor(x/11)*2)}
+case 3:{const r=Math.floor(y/12),bx=((x+(r&1)*9)%18+18)%18,by=((y%12)+12)%12;return(by<1.3||bx<1.3)?.03:.2+.12*hx(Math.floor(x/3),Math.floor(y/3))}
+case 4:return .1+.16*(.5+.5*Math.sin(y*.5))+(hx(Math.floor(x/4),Math.floor(y/4))>.86?.28:0);
+default:{const a=Math.abs(Math.sin(x*.22+3*Math.sin(y*.06)))<.07,b=Math.abs(Math.sin(y*.29+2*Math.sin(x*.08)))<.06;return(a||b)?.45:.12+.05*hx(Math.floor(x/2),Math.floor(y/2))}}};
+const V={cam:0,from:0,to:0,t0:0,dur:0,dig:false,land:-9,tier:-2,glyph:null,gT:0,spin:false,onLand:null,onStep:null,steps:[],stepK:-1,gk:0,landTop:false};
+const clouds=new Map();
+const cloud=text=>{
+const n=Array.from(text).length,w=48*n+8,h=56,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+g.font='700 44px "Noto Serif SC",serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(text,w/2,h/2+2);
+const d=g.getImageData(0,0,w,h).data,on=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&d[(y*w+x)*4+3]>110,P=[],Dp=4;
+let x0=w,x1=0;
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!on(x,y))continue;if(x<x0)x0=x;if(x>x1)x1=x;
+const X=x-w/2,Y=y-h/2;P.push(X,Y,-Dp,0,0,-1,X,Y,Dp,0,0,1);
+const nx=(on(x+1,y)?0:1)-(on(x-1,y)?0:1),ny=(on(x,y+1)?0:1)-(on(x,y-1)?0:1);
+if(nx||ny){const l=Math.hypot(nx,ny);for(let z=-Dp+1;z<Dp;z++)P.push(X,Y,z,nx/l,ny/l,0)}}
+const span=Math.max(20,x1-x0+1);return{P:new Float32Array(P),s:Math.min(1.75,128/span)}};
+const fontReady=text=>document.fonts&&document.fonts.load?document.fonts.load('700 44px "Noto Serif SC"',text).catch(()=>{}):Promise.resolve();
+const setGlyph=(text,gk)=>{V.glyph=null;V.gk=gk||0;if(!text)return;const go=()=>{if(!clouds.has(text))clouds.set(text,cloud(text));V.glyph=clouds.get(text);V.gT=performance.now()/1000;V.text=text};fontReady(text).then(go,go)};
+/* the dig goes down one layer at a time, so a rare answer visibly passes through every layer above it */
+const stepGo=n=>{const s=V.steps.shift();V.from=V.cam;V.to=s.to;V.t0=n;V.dur=rm?0:(s.k<=0?.55:.48);V.dig=true;V.stepK=s.k;setGlyph(s.k>=0?TI[s.k].g:'空',Math.max(0,s.k))};
+const dig=(tier,cb,onStep)=>{V.steps=tier<0?[{to:6,k:-1}]:Array.from({length:tier+1},(_,k)=>({to:k*T+14,k}));V.tier=tier;V.onLand=cb||null;V.onStep=onStep||null;V.spin=false;V.landTop=false;stepGo(performance.now()/1000)};
+const surface=()=>{V.dig=false;V.steps=[];V.stepK=-1;V.landTop=false;V.onStep=null;V.from=V.cam;V.to=0;V.t0=performance.now()/1000;V.dur=rm?0:.9;V.dig=true;V.tier=-2;V.onLand=null;V.land=-9};
+const L=[.32,-.42,.85],Ll=Math.hypot(...L);L[0]/=Ll;L[1]/=Ll;L[2]/=Ll;
+const render=now=>{
+const t=rm?2:now;
+if(V.dig){const p=V.dur?Math.min(1,(now-V.t0)/V.dur):1,e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;V.cam=V.from+(V.to-V.from)*e;
+if(p>=1){const k=V.stepK;if(V.tier>-2){V.land=now;if(V.onStep)V.onStep(k)}
+if(V.steps.length)stepGo(now);else{V.dig=false;if(V.tier>-2){V.spin=true;V.landTop=V.tier==5;if(V.landTop)V.gk=6}const f=V.onLand;V.onLand=null;if(f)f()}}}
+const cam=V.cam,roll=.35*Math.sin(cam*.025),cr=Math.cos(roll),sr=Math.sin(roll);
+const cx=W/2+(rm?0:3*Math.sin(t*.5)),cy=H/2+(rm?0:2*Math.cos(t*.43));
+const since=now-V.land,top=V.landTop&&since>=0&&since<9,flash=top&&!rm&&since<.22,kick=!rm&&since>=0?Math.exp(-since*2.4):0;
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+const dx=(x-cx)/(W/2),dy=(y-cy)/(H/2),rx=dx*cr-dy*sr,ry=dx*sr+dy*cr,ax=Math.abs(rx),ay=Math.abs(ry),m=Math.max(ax,ay);let v;
+if(m<.05)v=0;else{const z=1/m,wd=cam+(z-1)*4.2,side=ax>ay,u=side?ry/ax:rx/ay,wall=side?(rx>0?0:1):(ry>0?2:3);
+const k=Math.floor(wd/T),f=1/(1+(z-1)*.15);
+Kb[y*W+x]=k<0?0:k>5?5:k;v=k>5?.03:tex(k,(u+1)*22+wall*57,wd*2.2);v*=f*[1.35,1.05,.8,1.55][wall];
+const sm=((wd%T)+T)%T;if(k<=5&&k>=0&&sm<.4+z*.07)v=Math.max(v,.85*f);
+if(Math.abs(ax-ay)<.01)v*=.35;
+if(kick>.01){const r=Math.hypot(x-cx,y-cy);v+=kick*(top?.24:.16)*Math.max(0,Math.sin(r*.45-since*9))*Math.exp(-r/(top?95:55))}}
+Vb[y*W+x]=v;Ab[y*W+x]=0}
+const G=V.glyph;
+if(G){Zb.fill(1e9);const gt=now-V.gT,P=G.P,s=G.s*(rm?1:Math.min(1,gt*4)),sp=s>1.15?2:1,bob=rm?0:2*Math.sin(t*1.3);
+let yaw=rm?.35:.7*Math.sin(t*.8);if(V.spin&&!rm){const q=Math.min(1,since/1.5);yaw+=Math.PI*2*(1-Math.pow(1-q,3))}
+const pit=rm?.15:.22*Math.sin(t*.55),ca=Math.cos(yaw),sa=Math.sin(yaw),cb=Math.cos(pit),sb=Math.sin(pit),K=150;
+for(let i=0;i<P.length;i+=6){const x=P[i],y=P[i+1],z=P[i+2],x1=x*ca+z*sa,z1=-x*sa+z*ca,y1=y*cb-z1*sb,z2=y*sb+z1*cb;
+const f=K/(K+z2*s),px=Math.round(cx+x1*s*f),py=Math.round(cy+bob+y1*s*f);
+const nx=P[i+3],ny=P[i+4],nz=P[i+5],n1=nx*ca+nz*sa,nz1=-nx*sa+nz*ca,n2=ny*cb-nz1*sb,nz2=ny*sb+nz1*cb;
+const lum=.16+.62*Math.max(0,-(n1*L[0]+n2*L[1]+nz2*L[2]));
+for(let oy=0;oy<sp;oy++)for(let ox=0;ox<sp;ox++){const X=px+ox,Y=py+oy;if(X<0||Y<0||X>=W||Y>=H)continue;const o=Y*W+X;if(z2<Zb[o]){Zb[o]=z2;Vb[o]=lum;Ab[o]=1;Kb[o]=V.gk}}}
+for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const o=y*W+x;if(!Ab[o]&&(Ab[o-1]==1||Ab[o+1]==1||Ab[o-W]==1||Ab[o+W]==1)){Vb[o]=0;Ab[o]=2}}}
+const d=img.data;
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const o=y*W+x,on=Vb[o]*16>B[(y&3)*4+(x&3)]+.5,c=flash?(on?BG:FG):on?TC[Kb[o]]:BG,q=o*4;d[q]=c[0];d[q+1]=c[1];d[q+2]=c[2];d[q+3]=255}
+ctx.putImageData(img,0,0);
+const k=Math.max(0,Math.min(5,Math.floor((V.cam+2)/T)));strataHere(V.cam<3||(!V.dig&&V.tier<0)?-1:k)};
+
+/* ---------- strata strip ---------- */
+const ST=$('#strata');ST.innerHTML=TI.map((x,i)=>'<li style="--tc:'+TH[i]+'"><b>'+x.g+'</b><small>'+x.pts+'</small></li>').join('');
+const sli=[...ST.children];let lastHere=-9;
+const strataHere=k=>{if(k===lastHere)return;lastHere=k;sli.forEach((li,i)=>{li.classList.toggle('here',i===k);li.classList.toggle('passed',i<k)})};
+
+/* ---------- game ---------- */
+/* PLACEHOLDER: there is no backend and no real players yet. These player counts are made up for the design and must be replaced with real numbers. */
+const PLAYERS_PLACEHOLDER={today:12408,month:186230};
+const S={i:0,res:[],practice:false,timer:null,phase:'idle'};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+const save=()=>{if(S.practice)return;try{localStorage.setItem(KEY,JSON.stringify({res:S.res}))}catch(e){}};
+const P=$('#panel'),HUD=$('#hud'),F=$('#f'),IN=$('#in'),FB=$('#fb');
+const secs=()=>35;
+const total=()=>S.res.reduce((a,b)=>a+b.pts,0);
+const norm=s=>Array.from(s.normalize('NFKC').replace(/[\s\p{P}\p{S}A-Za-z0-9]/gu,''));
+const judge=(r,raw)=>{const a=norm(raw),w=a.join(''),w2=a.map(c=>TS.get(c)||c).join('');
+for(const x of [w,w2]){if(r.kind=='char'&&Array.from(x).length!=1)continue;if(r.map.has(x))return{ans:x,tier:r.map.get(x)}}
+return{ans:w,tier:-1}};
+const hud=()=>{HUD.innerHTML='<span>'+(S.i+1)+' / 7</span><span>'+total()+' pts</span>'};
+const keep=()=>{if(document.activeElement!==IN)IN.focus({preventScroll:true})};
+
+/* fit the visible screen. Most phones shrink the visual viewport when the keyboard opens; where it doesn't shrink, a touch device with the box focused assumes the keyboard covers the lower ~45% */
+let maxH=0,lastW=0,assume=false,assumeT=0;const coarse=matchMedia('(pointer:coarse)').matches;
+const fit=()=>{const vv=window.visualViewport,h=vv?vv.height:innerHeight,t=vv?vv.offsetTop:0;
+if(innerWidth!==lastW){lastW=innerWidth;maxH=0}maxH=Math.max(maxH,h);
+const real=h<maxH*.8,eff=real?h:assume?Math.round(maxH*.55):h,st=document.documentElement.style;
+st.setProperty('--vvh',eff+'px');st.setProperty('--vvt',(real?t:0)+'px');st.setProperty('--stmax',Math.round((Math.min(520,innerWidth)-32)*1.1)+'px');
+document.body.classList.toggle('kbd',document.body.classList.contains('play')&&(real||assume))};
+const play=on=>{document.body.classList.toggle('play',on);if(on)scrollTo(0,0);fit()};
+if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
+addEventListener('resize',fit);
+IN.addEventListener('focus',()=>{if(!coarse)return;clearTimeout(assumeT);assumeT=setTimeout(()=>{const vv=window.visualViewport,h=vv?vv.height:innerHeight;if(document.activeElement===IN&&h>=maxH*.8){assume=true;fit()}},700)});
+IN.addEventListener('blur',()=>{clearTimeout(assumeT);setTimeout(()=>{if(document.activeElement!==IN&&assume){assume=false;fit()}},60)});
+
+/* one answer box for the whole game, so the phone keyboard stays up between questions */
+FB.addEventListener('pointerdown',e=>{if(document.activeElement===IN)e.preventDefault()});
+IN.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.isComposing)e.preventDefault()});
+F.onsubmit=e=>{e.preventDefault();keep();if(S.phase=='ask')submit(IN.value,false);else if(S.phase=='rev')next()};
+
+const intro=()=>{S.timer=null;S.phase='idle';F.hidden=true;play(false);HUD.innerHTML='';surface();setGlyph('掘');
+P.innerHTML='<h1>Dig for the rarest answer</h1><p>Seven questions, one answer each. The rarer your answer, the deeper you dig, from <span class="zh">纸</span> paper down to <span class="zh">甲骨</span> oracle bone.</p><p class="dim small">Each question hides one oracle-bone answer. Find it for the full 100.</p>'+
+'<p class="dim small">You get 35 seconds a question. Type in Chinese; traditional characters work too.</p>'+
+'<button type="button" class="btn" id="go">开挖 · Start digging</button>'+
+'<p class="note">This is a sample day. Rarity comes from dictionary and word-frequency data, not from real players yet, and two of the answer lists are hand-made.</p>';
+$('#go').onclick=()=>{S.i=0;S.res=[];ask()}};
+
+const ask=()=>{const r=RD[S.i];S.phase='ask';play(true);surface();setGlyph(r.key=='shi'?'是':r.key);hud();
+P.innerHTML='<div class="q zh">'+esc(r.zh)+'</div>'+'<div class="qpy">'+esc(r.py)+'</div>'+'<div class="qen">'+esc(r.en)+'</div>'+
+'<div class="timer" id="tm"><i></i></div><div class="tlabel"><span id="tl"></span><span>One answer only</span></div>';
+F.hidden=false;IN.placeholder=r.kind=='char'?'一个字':'输入答案';FB.textContent='挖';keep();
+S.timer={t0:performance.now()/1000,dur:secs()}};
+
+const submit=(raw,timeout)=>{if(S.phase!='ask')return;S.phase='dig';S.timer=null;const r=RD[S.i],j=raw.trim()?judge(r,raw):{ans:'',tier:-1};
+const res={ans:j.ans,tier:j.tier,pts:j.tier>=0?TI[j.tier].pts:0,timeout:timeout&&!raw.trim()};S.res.push(res);if(S.i==6)save();
+IN.value='';IN.placeholder='';FB.textContent='…';
+P.innerHTML='<p class="dim">'+(res.ans?'Digging for <span class="zh">'+esc(res.ans)+'</span>':'Digging')+'…</p><ol class="pass" id="pass" aria-label="Layers dug through"></ol>';
+dig(j.tier,()=>reveal(r,res),k=>{const ol=$('#pass');if(!ol||k<0)return;const li=document.createElement('li');li.style.setProperty('--tc',TH[k]);li.innerHTML='<b class="zh">'+TI[k].zh+'</b>'+TI[k].en;ol.append(li)})};
+
+const reveal=(r,res)=>{S.phase='rev';const ti=res.tier>=0?TI[res.tier]:null,last=S.i==6;hud();
+let h;
+if(!ti)h='<p class="res">'+(res.timeout?'Time ran out':'That one isn\u2019t on the list')+'</p><p class="dim">'+(res.ans?'<span class="zh">'+esc(res.ans)+'</span> isn\u2019t in today\u2019s word list for this question, so it scores 0.':'No answer, so it scores 0.')+'</p>';
+else h='<p class="res" style="--tc:'+(res.tier==5?'var(--ac)':TH[res.tier])+'"><span class="zh">'+ti.zh+'</span> '+ti.en+' · +'+ti.pts+'</p>'+
+'<p class="ansline"><span class="zh">'+esc(res.ans)+'</span>'+(r.pinyin[res.ans]?' <span class="dim small">'+esc(r.pinyin[res.ans])+'</span>':'')+'</p>'+
+(res.tier==5?'<p>You found the one oracle bone buried in this question.</p>':'<p class="dim">'+ti.era+', '+ti.ago+'.</p>')+
+'<ol class="pass" aria-label="Layers dug through">'+TI.slice(0,res.tier+1).map((x,k)=>'<li style="--tc:'+TH[k]+'"><b class="zh">'+x.g+'</b>'+x.pts+'</li>').join('')+'</ol>';
+h+='<p class="dim small hint">'+(last?'Press 看结果 to see your dig and every answer.':'The answers stay buried until the end. Press 下一题 for the next question.')+'</p>';
+P.innerHTML=h;FB.textContent=last?'看结果 · Results':'下一题 · Next';IN.placeholder=last?'':'按回车 · Enter for next'};
+
+const next=()=>{if(S.i>=6)results();else{S.i++;ask()}};
+
+const shareText=()=>{const tot=total(),deep=Math.max(-1,...S.res.map(x=>x.tier));
+return 'Hanzillion '+DAYLABEL+'\n'+(deep>=0?'挖到 '+TI[deep].zh+' · ':'')+tot+' / 700\n'+S.res.map(x=>x.tier>=0?TI[x.tier].g:'空').join(' ')};
+
+/* SIMULATED score distribution: there are no real players yet, so other players' totals are drawn from made-up odds (seeded by the day). The chart labels itself as simulated. */
+const simScores=()=>{let a=0;for(const c of DAY)a=(a*31+c.charCodeAt(0))|0;const rnd=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pr=[.08,.38,.22,.14,.09,.07,.02],pts=[0,10,25,40,60,80,100],out=[];
+for(let n=0;n<2000;n++){const sk=.6+.8*rnd();let s=0;for(let q=0;q<7;q++){let u=Math.pow(rnd(),sk),c=0,t=0;while(t<6&&u>c+pr[t]){c+=pr[t];t++}s+=pts[t]}out.push(s)}return out};
+
+const histo=tot=>{const sc=simScores(),NB=28,bins=new Array(NB).fill(0);sc.forEach(v=>bins[Math.min(NB-1,Math.floor(v/25))]++);
+const yb=Math.min(NB-1,Math.floor(tot/25)),mx=Math.max(...bins),below=sc.filter(v=>v<tot).length,pct=Math.round(100*below/sc.length);
+const X0=6,X1=314,Y0=26,Y1=128,bw=(X1-X0)/NB,r=2.5;
+let g='';bins.forEach((c,i)=>{const h=c?Math.max(r+1,(Y1-Y0)*c/mx):0,x=X0+i*bw+1,w=bw-2,y=Y1-h;
+if(h)g+='<path class="bar'+(i==yb?' you':'')+'" data-i="'+i+'" d="M'+x+','+Y1+'V'+(y+r)+'Q'+x+','+y+' '+(x+r)+','+y+'H'+(x+w-r)+'Q'+(x+w)+','+y+' '+(x+w)+','+(y+r)+'V'+Y1+'Z"/>'});
+const yx=X0+yb*bw+bw/2,yh=(Y1-Y0)*Math.max(bins[yb],bins[yb-1]||0,bins[yb+1]||0)/mx,ly=Math.max(12,Y1-yh-6);
+let ax='';for(let v=0;v<=700;v+=100)ax+='<text x="'+(X0+v/25*bw)+'" y="'+(Y1+14)+'" text-anchor="'+(v==0?'start':v==700?'end':'middle')+'">'+v+'</text>';
+let hit='';bins.forEach((c,i)=>{hit+='<rect class="hit" data-i="'+i+'" x="'+(X0+i*bw)+'" y="'+Y0+'" width="'+bw+'" height="'+(Y1-Y0)+'"><title>'+(i*25)+'–'+(i==NB-1?700:i*25+24)+' points: '+c+(c==1?' player':' players')+'</title></rect>'});
+return{pct,bins,svg:'<svg viewBox="0 0 320 150" role="img" aria-label="Score distribution of simulated players, your score is better than '+pct+' percent of them">'+
+'<text class="lab" x="'+X0+'" y="12">Simulated players</text><text x="'+X1+'" y="12" text-anchor="end">2,000 players · score</text>'+g+
+'<line class="base" x1="'+X0+'" x2="'+X1+'" y1="'+(Y1+.5)+'" y2="'+(Y1+.5)+'"/>'+ax+
+'<text class="lab" x="'+Math.min(X1-14,Math.max(X0+14,yx))+'" y="'+ly+'" text-anchor="middle">You</text>'+hit+'</svg>'}};
+
+const words=r=>r.tiers.map(s=>s?s.split(','):[]);
+const review=i=>{const r=RD[i],x=S.res[i],W=words(r),box=$('#rv');
+$('#tabs').querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-selected',k==i?'true':'false'));
+let h='<div class="q zh">'+esc(r.zh)+'</div><div class="qpy">'+esc(r.py)+'</div><div class="qen">'+esc(r.en)+'</div>'+
+'<p class="small">Your answer: '+(x.ans?'<span class="zh">'+esc(x.ans)+'</span> · ':'')+(x.tier>=0?'<span style="color:'+(x.tier==5?'var(--ac)':TH[x.tier])+'"><span class="zh">'+TI[x.tier].zh+'</span> '+TI[x.tier].en+'</span>, '+x.pts+' points':(x.ans?'not on the list':'no answer')+', 0 points')+'</p>'+
+'<p class="rvp" id="rvp" aria-live="polite">Tap a word to see its pinyin.</p>';
+W.forEach((ws,t)=>{h+='<div class="grp" style="--tc:'+TH[t]+'"><h3><span class="zh">'+TI[t].zh+'</span>'+TI[t].en+' · '+TI[t].pts+' points · '+ws.length.toLocaleString('en-US')+(ws.length==1?' answer':' answers')+'</h3><div class="words" data-t="'+t+'"></div>'+(ws.length>30?'<button type="button" class="more" data-t="'+t+'">Show all '+ws.length.toLocaleString('en-US')+'</button>':'')+'</div>'});
+box.innerHTML=h;
+const fill=(t,all)=>{let ws=W[t];if(x.tier==t)ws=[x.ans].concat(ws.filter(w=>w!==x.ans));if(!all)ws=ws.slice(0,30);
+box.querySelector('.words[data-t="'+t+'"]').innerHTML=ws.map(w=>'<button type="button"'+(w===x.ans?' class="mine" aria-label="'+esc(w)+', your answer"':'')+'>'+esc(w)+'</button>').join('')};
+W.forEach((_,t)=>fill(t,false));
+box.querySelectorAll('.more').forEach(b=>b.onclick=()=>{fill(+b.dataset.t,true);b.remove()});
+box.onclick=e=>{const b=e.target.closest('.words button');if(!b)return;const w=b.textContent;$('#rvp').innerHTML='<span class="zh">'+esc(w)+'</span> '+esc(r.pinyin[w]||'')}};
+
+const results=()=>{S.timer=null;S.phase='done';F.hidden=true;IN.blur();play(false);const tot=total(),deep=Math.max(-1,...S.res.map(x=>x.tier));
+HUD.innerHTML='<span>Done</span><span>'+tot+' pts</span>';
+if(deep>=0)dig(deep,()=>setGlyph(TI[deep].zh,deep==5?6:deep));else{surface();setGlyph('空')}
+const hg=histo(tot),fmt=n=>n.toLocaleString('en-US');
+P.innerHTML='<h1>'+(deep>=0?'You dug down to <span class="zh">'+TI[deep].zh+'</span>':'Nothing dug up today')+'</h1><div class="score">'+tot+' <small>/ 700</small></div>'+
+(S.practice?'<p class="dim small">Practice run, not saved.</p>':'')+
+'<p class="pct">Better than <b>'+hg.pct+'%</b> of players</p>'+
+'<figure class="hist">'+hg.svg+'<figcaption id="hc">Tap a bar to see how many scored in that range.</figcaption></figure>'+
+'<div class="stats"><div><b>'+fmt(PLAYERS_PLACEHOLDER.today)+'</b><span>played today</span></div><div><b>'+fmt(PLAYERS_PLACEHOLDER.month)+'</b><span>played this month</span></div></div>'+
+'<p class="dim small">The chart and player counts are placeholders until real players arrive.</p>'+
+'<h2>Your seven answers</h2><table><tbody>'+S.res.map((x,i)=>'<tr><td class="zh">'+esc(RD[i].zh)+'</td><td class="a">'+(x.ans?esc(x.ans):'<span class="dim">—</span>')+'</td><td class="t">'+(x.tier>=0?'<span style="color:'+(x.tier==5?'var(--ac)':TH[x.tier])+'">'+TI[x.tier].g+'</span> <span class="dim small">'+x.pts+'</span>':'<span class="dim">空 0</span>')+'</td></tr>').join('')+'</tbody></table>'+
+'<pre class="share" id="sh">'+esc(shareText())+'</pre><div class="row"><button type="button" class="btn" id="cp">Copy result</button><button type="button" class="btn ghost" id="again">Practice again</button></div><p class="dim small" id="cpm" role="status"></p>'+
+'<h2>Look through the answers</h2><div class="tabs" id="tabs" role="tablist" aria-label="Questions">'+RD.map((r,i)=>'<button type="button" role="tab" data-i="'+i+'" aria-label="Question '+(i+1)+'">'+(i+1)+'</button>').join('')+'</div><div id="rv"></div>'+
+'<p class="note">Sample day. Tiers come from word frequency in open data, so the most common words sit in <span class="zh">纸</span> and the rarest in <span class="zh">青铜</span>. Each question has one hand-picked <span class="zh">甲骨</span>.</p>';
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)review(+b.dataset.i)};review(0);
+const svg=P.querySelector('figure.hist svg'),hc=$('#hc'),show=i=>{svg.querySelectorAll('.bar').forEach(b=>b.classList.toggle('hi',b.dataset.i==i));const c=hg.bins[i];hc.textContent=(i*25)+'–'+(i==27?700:i*25+24)+' points: '+c+(c==1?' player':' players')};
+svg.querySelectorAll('.hit').forEach(h=>{h.addEventListener('pointerenter',()=>show(+h.dataset.i));h.addEventListener('click',()=>show(+h.dataset.i))});
+$('#cp').onclick=()=>{const t=shareText(),ok=()=>$('#cpm').textContent='Copied.',no=()=>{const r=document.createRange();r.selectNodeContents($('#sh'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('#cpm').textContent='Selected. Copy it from here.'};
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,no);else no()};
+$('#again').onclick=()=>{S.practice=true;intro()}};
+
+const tick=now=>{if(S.timer&&S.phase=='ask'){const left=Math.max(0,S.timer.dur-(now-S.timer.t0)),tm=$('#tm');if(tm){tm.firstChild.style.transform='scaleX('+(left/S.timer.dur)+')';tm.classList.toggle('low',left<6);$('#tl').textContent=Math.ceil(left)+' s'}
+if(left<=0)submit(IN.value,true)}};
+
+const saved=load();
+if(saved&&saved.res&&saved.res.length==7){S.res=saved.res;results()}else intro();
+const frame=()=>{const n=performance.now()/1000;tick(n);render(n);requestAnimationFrame(frame)};requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
