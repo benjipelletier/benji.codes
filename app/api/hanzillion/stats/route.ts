@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getDb, hasDb } from "../db";
+import { ensureSchema, getDb, hasDb } from "../db";
 import { nyDate } from "../day";
 
 // The day's real score distribution: totals[k] is how many players scored
@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
   if (!hasDb()) return Response.json({ n: 0 }); // not collecting yet; the page keeps its estimate
   const date = req.nextUrl.searchParams.get("date") || nyDate();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return Response.json({ n: 0 }, { status: 400 });
+  await ensureSchema();
   const sql = getDb();
   const rows = (await sql`select total / 5 as k, count(*)::int as c from hanzillion_plays where day = ${date} group by 1`) as { k: number; c: number }[];
   const month = (await sql`select count(*)::int as c from hanzillion_plays

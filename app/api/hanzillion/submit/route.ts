@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getDb, hasDb } from "../db";
+import { ensureSchema, getDb, hasDb } from "../db";
 import { loadDay, nyDate, tierMaps, POINTS } from "../day";
 
 // One finished dig. The server re-scores every answer from the day's file and
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
   });
   const total = tiers.reduce((s, t) => s + (t >= 0 ? POINTS[t] : 0), 0);
 
+  await ensureSchema();
   const sql = getDb();
   await sql`insert into hanzillion_plays (day, total, tiers) values (${date}, ${total}, ${tiers})`;
   for (const [q, a, t] of hits)
