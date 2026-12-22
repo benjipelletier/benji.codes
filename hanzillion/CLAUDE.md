@@ -26,6 +26,9 @@ pseudo-3D shaft and extruded rotating glyphs.
    `HANZILLION_DATABASE_URL` is set: a Neon database added from Vercel's Storage tab with
    the prefix HANZILLION. The tables create themselves on first use (`ensureSchema` in
    `app/api/hanzillion/db.ts`).
+   Env vars only reach a deployment built after they were added, so connect the
+   database, then redeploy. Check with `/api/hanzillion/stats?date=YYYY-MM-DD`: it
+   answers `{"n":0}` alone while the database is off.
    Submit re-scores answers from the day file and stores the total, how many
    chose each listed answer, and unlisted tries (a review queue).
 
