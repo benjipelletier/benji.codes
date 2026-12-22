@@ -29,19 +29,17 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Inter Ti
 body:not(.play) #cv{aspect-ratio:auto;height:min(calc(min(100vw,520px) - 32px),38svh);object-fit:cover}
 .hud{display:flex;gap:14px;font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap}.hud:empty{display:none}
 body.play .date{display:none}
-.strata{list-style:none;position:absolute;left:8px;top:8px;bottom:8px;width:46px;display:flex;flex-direction:column;gap:4px;margin:0;padding:0;z-index:1;container-type:size}
-.strata li{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(19,12,6,.8);border-radius:9px;color:var(--dim);line-height:1.1;transition:background .2s,color .2s,box-shadow .2s}
-.strata b{display:block;font-family:'Noto Serif SC',serif;font-size:20px;line-height:1.15;color:var(--tc);opacity:.7}
+.strata{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:8px 0 0;padding:0}
+.strata li{display:flex;align-items:baseline;justify-content:center;gap:3px;background:var(--card);border-radius:9px;padding:5px 0;color:var(--dim);line-height:1.1;transition:background .2s,color .2s,box-shadow .2s}
+.strata b{font-family:'Noto Serif SC',serif;font-size:18px;color:var(--tc)}
 .strata small{font-size:11px;font-weight:600}
-@container (max-height:230px){.strata b{font-size:15px}.strata small{font-size:10px}}
-@container (max-height:170px){.strata small{display:none}.strata b{font-size:13px}}
-@container (max-height:130px){.strata li{border-radius:5px}.strata b{font-size:11px;line-height:1}}
-.strata li.passed{box-shadow:inset 3px 0 0 var(--tc);background:color-mix(in srgb,var(--tc) 22%,rgba(19,12,6,.85));color:var(--ink)}
+.strata li.passed{box-shadow:inset 0 -3px 0 var(--tc);color:var(--ink)}
 .strata li.passed b{opacity:1}
 .strata li.here{background:var(--tc);color:var(--bg)}
 .strata li.here b{color:var(--bg);opacity:1}
 .panel{margin-top:16px}
 h1{font-size:26px;line-height:1.15;margin:0 0 8px;font-weight:800;letter-spacing:-.01em}
+.lede{font-size:17px;color:var(--dim);margin:0 0 16px}
 p{margin:0 0 10px}
 .dim{color:var(--dim)}
 .small{font-size:14px}
@@ -123,6 +121,7 @@ body.play .top{flex:none;order:0;margin-bottom:8px}
 body.play .panel{order:1;flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin-top:0}
 body.play form.ans{order:2;flex:none;margin-top:8px}
 body.play .fbw{order:3;flex:none}
+body.play .strata{order:5;flex:none;margin-top:6px}
 body.play .stage{order:4;flex:1 1 0;min-height:64px;max-height:var(--stmax,9999px);margin-top:8px}
 body.play #cv{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover}
 
@@ -135,8 +134,11 @@ body.kbd .timer{margin:6px 0 2px;height:6px}
 body.kbd .tlabel{font-size:12px}
 body.kbd form.ans input{min-height:46px;font-size:20px}
 body.kbd form.ans .btn{min-height:46px;padding:0 16px}
-body.kbd .strata{width:34px;left:6px;top:6px;bottom:6px;gap:2px}
-@media(max-height:400px){body.kbd .strata{display:none}}
+body.kbd .strata{margin-top:5px}
+body.kbd .strata li{padding:2px 0}
+body.kbd .strata b{font-size:15px}
+body.kbd .strata small{font-size:10px}
+@media(max-height:380px){body.kbd .strata{display:none}}
 body.kbd .stage{margin-top:6px;border-radius:12px}
 body.kbd .res{font-size:22px}
 body.kbd .res .zh{font-size:24px}
@@ -152,7 +154,8 @@ body.kbd .hint{display:none}
 <body>
 <main class="app">
 <header class="top"><div class="logo" aria-label="Hanzillion"><span class="zh">汉字</span>llion</div><div class="date" id="date"></div><div class="hud" id="hud"></div></header>
-<div class="stage"><canvas id="cv" width="160" height="176" aria-hidden="true"></canvas><ol class="strata" id="strata" aria-label="Layers, from shallow to deep"></ol></div>
+<div class="stage"><canvas id="cv" width="160" height="176" aria-hidden="true"></canvas></div>
+<ol class="strata" id="strata" aria-label="Layers, from shallow to deep"></ol>
 <section class="panel" id="panel" aria-live="polite"></section>
 <form class="ans" id="f" autocomplete="off" hidden><label class="sr" for="in">Your answer</label><input id="in" lang="zh-CN" placeholder="输入答案" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" type="submit" id="fb">挖</button></form>
 <div class="fbw" id="fbw"><p class="fbk" id="fbk" role="status"></p><div class="tried" id="tried"></div></div>
@@ -206,7 +209,7 @@ for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!on(x,y))continue;if(x<x0)x0=x;if(x>
 const X=x-w/2,Y=y-h/2;P.push(X,Y,-Dp,0,0,-1,X,Y,Dp,0,0,1);
 const nx=(on(x+1,y)?0:1)-(on(x-1,y)?0:1),ny=(on(x,y+1)?0:1)-(on(x,y-1)?0:1);
 if(nx||ny){const l=Math.hypot(nx,ny);for(let z=-Dp+1;z<Dp;z++)P.push(X,Y,z,nx/l,ny/l,0)}}
-const span=Math.max(20,x1-x0+1),wide=span>100;return{P:new Float32Array(P),s:Math.min(1.75,(wide?118:128)/span),wide}};
+const span=Math.max(20,x1-x0+1),wide=span>100;return{P:new Float32Array(P),s:Math.min(1.75,(wide?136:128)/span),wide}};
 const fontReady=text=>document.fonts&&document.fonts.load?Promise.all([document.fonts.load('700 44px "Noto Serif SC"',text),document.fonts.load('800 44px "Inter Tight"','llion')]).catch(()=>{}):Promise.resolve();
 const setGlyph=(text,gk)=>{V.glyph=null;V.gk=gk||0;if(!text)return;const go=()=>{if(!clouds.has(text))clouds.set(text,cloud(text));V.glyph=clouds.get(text);V.gT=performance.now()/1000;V.text=text};fontReady(text).then(go,go)};
 /* the dig goes down one layer at a time, so a rare answer visibly passes through every layer above it */
@@ -236,7 +239,7 @@ if(G){Zb.fill(1e9);const gt=now-V.gT,P=G.P,s=G.s*(rm?1:Math.min(1,gt*4)),sp=s>1.
 let yaw=rm?(G.wide?.12:.35):(G.wide?.22:.7)*Math.sin(t*.8);if(V.spin&&!rm){const q=Math.min(1,since/1.5);yaw+=Math.PI*2*(1-Math.pow(1-q,3))}
 const pit=rm?.15:.22*Math.sin(t*.55),ca=Math.cos(yaw),sa=Math.sin(yaw),cb=Math.cos(pit),sb=Math.sin(pit),K=150;
 for(let i=0;i<P.length;i+=6){const x=P[i],y=P[i+1],z=P[i+2],x1=x*ca+z*sa,z1=-x*sa+z*ca,y1=y*cb-z1*sb,z2=y*sb+z1*cb;
-const f=K/(K+z2*s),px=Math.round(cx+(G.wide?11:0)+x1*s*f),py=Math.round(cy+bob+y1*s*f);
+const f=K/(K+z2*s),px=Math.round(cx+x1*s*f),py=Math.round(cy+bob+y1*s*f);
 const nx=P[i+3],ny=P[i+4],nz=P[i+5],n1=nx*ca+nz*sa,nz1=-nx*sa+nz*ca,n2=ny*cb-nz1*sb,nz2=ny*sb+nz1*cb;
 const lum=.16+.62*Math.max(0,-(n1*L[0]+n2*L[1]+nz2*L[2]));
 for(let oy=0;oy<sp;oy++)for(let ox=0;ox<sp;ox++){const X=px+ox,Y=py+oy;if(X<0||Y<0||X>=W||Y>=H)continue;const o=Y*W+X;if(z2<Zb[o]){Zb[o]=z2;Vb[o]=lum;Ab[o]=1;Kb[o]=V.gk}}}
@@ -282,10 +285,8 @@ IN.addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.isComposing||e.keyCode==
 F.onsubmit=e=>{e.preventDefault();keep();if(S.phase=='ask')submit(IN.value,false);else if(S.phase=='rev')next()};
 
 const intro=()=>{S.timer=null;S.phase='idle';F.hidden=true;play(false);HUD.innerHTML='';surface();setGlyph('汉字llion');
-P.innerHTML='<h1>Dig for the rarest answer</h1><p>Seven questions a day. Answer with a real word, and the rarer it is, the deeper you dig: <span class="zh">纸</span> paper is 10 points, then <span class="zh">帛 竹简 石 青铜</span>, down to <span class="zh">甲骨</span> oracle bone for 100.</p>'+
-'<p class="dim small">Everyday words stay near the top and rare ones go deep. Each question hides exactly one oracle-bone answer. If an answer isn\u2019t on the list, try another until the 35 seconds run out. Type in Chinese characters; traditional works too.</p>'+
-'<button type="button" class="btn" id="go">开挖 · Start digging</button>'+
-'<p class="note">How rare a word is comes from how often it appears in a large body of Chinese text and in dictionaries. Once enough people play, it will come from what players actually answer. A new dig opens every day at midnight New York time.</p>';
+P.innerHTML='<h1>Dig for the rarest answer</h1><p class="lede">7 questions · 35 seconds each<br>The rarer your word, the deeper you dig</p>'+
+'<button type="button" class="btn" id="go">开挖 · Start digging</button>';
 $('#go').onclick=()=>{S.i=0;S.res=[];ask()}};
 const ruleMsg=(r,raw,ans)=>{const n=Array.from(ans).length,sim=Array.from(ans).map(c=>TS.get(c)||c).join('');
 if(!ans)return /[A-Za-z]/.test(raw)?'That looks like pinyin. Pick the characters on your keyboard, then press Enter.':'Type it in Chinese characters.';
