@@ -338,8 +338,8 @@ const estDist=()=>{let d=new Float64Array(141);d[0]=1;
 for(const r of RD){const e=r.est||[.1,.4,.2,.13,.1,.06,.01],n=new Float64Array(141);for(let s=0;s<141;s++)if(d[s])for(let t=0;t<7;t++)if(e[t])n[s+PTS[t]/5]+=d[s]*e[t];d=n}return d};
 let REAL=null;
 const fetchStats=()=>TEST?Promise.resolve(null):fetch('/api/hanzillion/stats?date='+DAY).then(r=>r.ok?r.json():null).catch(()=>null);
-const send=()=>{if(S.practice||TEST)return;const k=KEY+'-sent';try{if(localStorage.getItem(k))return;localStorage.setItem(k,'1')}catch(e){}
-try{fetch('/api/hanzillion/submit',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({date:DAY,total:total(),res:S.res.map(x=>({a:x.ans,t:x.tier,tries:(x.tries||[]).slice(0,8)}))})}).catch(()=>{})}catch(e){}};
+const send=()=>{if(S.practice||TEST)return;const k=KEY+'-saved';try{if(localStorage.getItem(k))return}catch(e){}
+try{fetch('/api/hanzillion/submit',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({date:DAY,total:total(),res:S.res.map(x=>({a:x.ans,t:x.tier,tries:(x.tries||[]).slice(0,8)}))})}).then(r=>r.json()).then(j=>{if(j&&j.ok)try{localStorage.setItem(k,'1')}catch(e){}}).catch(()=>{})}catch(e){}};
 
 const histo=tot=>{const real=REAL&&REAL.n>=30,dist=real?REAL.totals:estDist(),sum=dist.reduce((a,b)=>a+b,0)||1,bins=new Array(NB).fill(0);
 dist.forEach((v,s)=>{bins[Math.min(NB-1,Math.floor(s*5/25))]+=v});
@@ -409,7 +409,7 @@ const tick=now=>{if(S.timer&&S.phase=='ask'){const left=Math.max(0,S.timer.dur-(
 if(left<=0)submit(IN.value,true)}};
 
 const saved=load();
-if(saved&&saved.res&&saved.res.length==7){S.res=saved.res;results()}else intro();
+if(saved&&saved.res&&saved.res.length==7){S.res=saved.res;results();send()}else intro();
 const frame=()=>{const n=performance.now()/1000;tick(n);render(n);requestAnimationFrame(frame)};requestAnimationFrame(frame);
 }
 </script>
