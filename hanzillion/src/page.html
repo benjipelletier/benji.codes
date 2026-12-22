@@ -183,10 +183,16 @@ $('#date').textContent='No. '+(D.n+1)+' · '+DAYLABEL+(TEST?' · 试玩':'');
 /* ---------- canvas ---------- */
 const W=160,H=176,T=40,B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 const cv=$('#cv'),ctx=cv.getContext('2d'),img=ctx.createImageData(W,H);
-const Vb=new Float32Array(W*H),Ab=new Uint8Array(W*H),Zb=new Float32Array(W*H),Kb=new Uint8Array(W*H);
+const Vb=new Float32Array(W*H),Ab=new Uint8Array(W*H),Zb=new Float32Array(W*H),Kb=new Uint8Array(W*H),Cb=new Float32Array(W*H);
 const FG=[234,220,191],BG=[19,12,6],AC=[255,110,77];
 const TH=['#e8c890','#e3a6c6','#b2d27f','#a3b6cc','#4fc2a8','#f4f0e6'];
 const TC=TH.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))).concat([AC]);
+/* color cycling, after Mark Ferrari: every lit dot reads its color from a short ramp per layer,
+   and the ramp steps round over time, so bright bands run down the walls and across the glyph */
+const NC=12,mixc=(a,b,f)=>a.map((v,i)=>Math.round(v+(b[i]-v)*f));
+const RAMP=TC.map(c=>[.62,.7,.8,.9,1,1,1,1.12,1.3,1.12,.9,.74].map(f=>f<=1?c.map(v=>Math.round(v*f)):mixc(c,[255,252,240],(f-1)*1.6)));
+/* the glyph only ever brightens, so it stays as easy to read as before */
+const RAMPG=TC.map(c=>[1,1,1,1,1,1.06,1.16,1.28,1.16,1.06,1,1].map(f=>f<=1?c:mixc(c,[255,252,240],(f-1)*1.6)));
 const hx=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s)};
 const tex=(k,x,y)=>{switch(k){
 case 0:return .12+.18*hx(Math.floor(x),Math.floor(y))+(Math.abs(Math.sin(x*.21+y*.05))<.04?.22:0);
@@ -229,7 +235,7 @@ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
 const dx=(x-cx)/(W/2),dy=(y-cy)/(H/2),rx=dx*cr-dy*sr,ry=dx*sr+dy*cr,ax=Math.abs(rx),ay=Math.abs(ry),m=Math.max(ax,ay);let v;
 if(m<.05)v=0;else{const z=1/m,wd=cam+(z-1)*4.2,side=ax>ay,u=side?ry/ax:rx/ay,wall=side?(rx>0?0:1):(ry>0?2:3);
 const k=Math.floor(wd/T),f=1/(1+(z-1)*.15);
-Kb[y*W+x]=k<0?0:k>5?5:k;v=k>5?.03:tex(k,(u+1)*22+wall*57,wd*2.2);v*=f*[1.35,1.05,.8,1.55][wall];
+Kb[y*W+x]=k<0?0:k>5?5:k;Cb[y*W+x]=wd*.16+(u+1)*.9;v=k>5?.03:tex(k,(u+1)*22+wall*57,wd*2.2);v*=f*[1.35,1.05,.8,1.55][wall];
 const sm=((wd%T)+T)%T;if(k<=5&&k>=0&&sm<.4+z*.07)v=Math.max(v,.85*f);
 if(Math.abs(ax-ay)<.01)v*=.35;
 if(kick>.01){const r=Math.hypot(x-cx,y-cy);v+=kick*(top?.24:.16)*Math.max(0,Math.sin(r*.45-since*9))*Math.exp(-r/(top?95:55))}}
@@ -242,10 +248,10 @@ for(let i=0;i<P.length;i+=6){const x=P[i],y=P[i+1],z=P[i+2],x1=x*ca+z*sa,z1=-x*s
 const f=K/(K+z2*s),px=Math.round(cx+x1*s*f),py=Math.round(cy+bob+y1*s*f);
 const nx=P[i+3],ny=P[i+4],nz=P[i+5],n1=nx*ca+nz*sa,nz1=-nx*sa+nz*ca,n2=ny*cb-nz1*sb,nz2=ny*sb+nz1*cb;
 const lum=.16+.62*Math.max(0,-(n1*L[0]+n2*L[1]+nz2*L[2]));
-for(let oy=0;oy<sp;oy++)for(let ox=0;ox<sp;ox++){const X=px+ox,Y=py+oy;if(X<0||Y<0||X>=W||Y>=H)continue;const o=Y*W+X;if(z2<Zb[o]){Zb[o]=z2;Vb[o]=lum;Ab[o]=1;Kb[o]=V.gk}}}
+for(let oy=0;oy<sp;oy++)for(let ox=0;ox<sp;ox++){const X=px+ox,Y=py+oy;if(X<0||Y<0||X>=W||Y>=H)continue;const o=Y*W+X;if(z2<Zb[o]){Zb[o]=z2;Vb[o]=lum;Ab[o]=1;Kb[o]=V.gk;Cb[o]=(X+Y)*.09}}}
 for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const o=y*W+x;if(!Ab[o]&&(Ab[o-1]==1||Ab[o+1]==1||Ab[o-W]==1||Ab[o+W]==1)){Vb[o]=0;Ab[o]=2}}}
-const d=img.data;
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){const o=y*W+x,on=Vb[o]*16>B[(y&3)*4+(x&3)]+.5,c=flash?(on?BG:FG):on?TC[Kb[o]]:BG,q=o*4;d[q]=c[0];d[q+1]=c[1];d[q+2]=c[2];d[q+3]=255}
+const d=img.data,cs=rm?0:Math.floor(now*7);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const o=y*W+x,on=Vb[o]*16>B[(y&3)*4+(x&3)]+.5,c=flash?(on?BG:FG):on?(rm?TC[Kb[o]]:(Ab[o]==1?RAMPG:RAMP)[Kb[o]][(((Math.floor(Cb[o]*NC)-cs)%NC)+NC)%NC]):BG,q=o*4;d[q]=c[0];d[q+1]=c[1];d[q+2]=c[2];d[q+3]=255}
 ctx.putImageData(img,0,0);
 const k=Math.max(0,Math.min(5,Math.floor((V.cam+2)/T)));strataHere(V.cam<3||V.tier==-2||(!V.dig&&V.tier<0)?-1:k)};
 
