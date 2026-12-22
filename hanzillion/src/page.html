@@ -166,10 +166,10 @@ const TI=[
 {zh:'甲骨',g:'甲',en:'oracle bone',era:'商',ago:'about 3,200 years ago',pts:100}];
 const PYC=D.pyc||{},pinOf=(r,w)=>r.pinyin?r.pinyin[w]||'':(r.pyx&&r.pyx[w])||Array.from(w).map(c=>PYC[c]||'').join(' ').trim();
 const RD=D.rounds.map(r=>{const m=new Map();r.tiers.forEach((s,t)=>{if(s)s.split(',').forEach(w=>m.set(w,t))});return Object.assign({},r,{map:m,top:r.tiers[0].split(',').slice(0,3)})});
-const DAY=D.date,DAYLABEL=(+DAY.slice(5,7))+'月'+(+DAY.slice(8,10))+'日',KEY='hanzillion-'+DAY,URL='https://benji.codes/hanzillion';
+const TEST=!!D.test,DAY=D.date,DAYLABEL=(+DAY.slice(5,7))+'月'+(+DAY.slice(8,10))+'日',KEY='hanzillion-'+(TEST?'test-':'')+DAY,URL='https://benji.codes/hanzillion';
 const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-$('#date').textContent='No. '+(D.n+1)+' · '+DAYLABEL;
+$('#date').textContent='No. '+(D.n+1)+' · '+DAYLABEL+(TEST?' · 试玩':'');
 
 /* ---------- canvas ---------- */
 const W=160,H=176,T=40,B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
@@ -327,8 +327,8 @@ const PTS=[0,10,25,40,60,80,100],NB=28;
 const estDist=()=>{let d=new Float64Array(141);d[0]=1;
 for(const r of RD){const e=r.est||[.1,.4,.2,.13,.1,.06,.01],n=new Float64Array(141);for(let s=0;s<141;s++)if(d[s])for(let t=0;t<7;t++)if(e[t])n[s+PTS[t]/5]+=d[s]*e[t];d=n}return d};
 let REAL=null;
-const fetchStats=()=>fetch('/api/hanzillion/stats?date='+DAY).then(r=>r.ok?r.json():null).catch(()=>null);
-const send=()=>{if(S.practice)return;const k=KEY+'-sent';try{if(localStorage.getItem(k))return;localStorage.setItem(k,'1')}catch(e){}
+const fetchStats=()=>TEST?Promise.resolve(null):fetch('/api/hanzillion/stats?date='+DAY).then(r=>r.ok?r.json():null).catch(()=>null);
+const send=()=>{if(S.practice||TEST)return;const k=KEY+'-sent';try{if(localStorage.getItem(k))return;localStorage.setItem(k,'1')}catch(e){}
 try{fetch('/api/hanzillion/submit',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,body:JSON.stringify({date:DAY,total:total(),res:S.res.map(x=>({a:x.ans,t:x.tier,tries:(x.tries||[]).slice(0,8)}))})}).catch(()=>{})}catch(e){}};
 
 const histo=tot=>{const real=REAL&&REAL.n>=30,dist=real?REAL.totals:estDist(),sum=dist.reduce((a,b)=>a+b,0)||1,bins=new Array(NB).fill(0);
@@ -371,9 +371,9 @@ box.onclick=e=>{const b=e.target.closest('.words button');if(!b)return;const w=b
 const results=()=>{S.timer=null;S.phase='done';F.hidden=true;IN.blur();play(false);const tot=total(),deep=Math.max(-1,...S.res.map(x=>x.tier));
 HUD.innerHTML='<span>Done</span><span>'+tot+' pts</span>';
 if(deep>=0)dig(deep,()=>setGlyph(TI[deep].zh,deep==5?6:deep));else{surface();setGlyph('空')}
-let hg=histo(tot);const fmt=n=>n.toLocaleString('en-US'),sk=S.practice?0:streak();
+let hg=histo(tot);const fmt=n=>n.toLocaleString('en-US'),sk=S.practice||TEST?0:streak();
 P.innerHTML='<h1>'+(deep>=0?'You dug down to <span class="zh">'+TI[deep].zh+'</span>':'Nothing dug up today')+'</h1><div class="score">'+tot+' <small>/ 700</small></div>'+
-(S.practice?'<p class="dim small">Practice run, not saved.</p>':'')+
+(S.practice?'<p class="dim small">Practice run, not saved.</p>':'')+(TEST?'<p class="small">Playtest of '+DAYLABEL+'. '+(D.next?'<a href="'+esc(D.next)+'">Next day</a> · ':'')+'<a href="index.html">All days</a></p>':'')+
 '<p class="pct" id="pct"></p>'+
 '<figure class="hist">'+hg.svg+'<figcaption id="hc">Tap a bar to see how many scored in that range.</figcaption></figure>'+
 '<div class="stats" id="stats"></div>'+

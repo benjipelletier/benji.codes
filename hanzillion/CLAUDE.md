@@ -70,3 +70,7 @@ classifiers, CC BY-SA 4.0), [cjkvi-ids](https://github.com/cjkvi/cjkvi-ids)
 (components), [pypinyin](https://github.com/mozillazg/python-pinyin) (MIT),
 and [OpenCC](https://github.com/BYVoid/OpenCC)'s `TSCharacters.txt`
 (Apache-2.0) for traditional input.
+
+## Playtesting upcoming days
+
+`python3 hanzillion/scripts/preview.py [FROM-DATE]` writes `hanzillion/preview/` (git-ignored): an `index.html` listing every day file with its seven questions, and one page per day. Open it straight from disk. Pages built this way carry `test: true` in their data, so they show 试玩 by the date, never submit results, keep their own localStorage keys (the real streak is untouched) and link to the next day. The live route never sets `test`.
