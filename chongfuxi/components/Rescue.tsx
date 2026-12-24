@@ -24,6 +24,7 @@ import { markSeen, onSeen, seenAt } from "@chongfuxi/lib/museSeen";
 import { say } from "./Drill";
 import { MusePageList, useMusePages } from "./MusePage";
 import { NotesView, useNoteCounts } from "./Notes";
+import { BookReader, BookRows, useBooks } from "./Books";
 import { ClipFeed } from "./ClipFeed";
 import { ParagraphLead, ParagraphView, isNewParagraph, useLatestParagraph } from "./Paragraph";
 import { EpisodeRows, EpisodeView, NewBadge, useEpisodes } from "./Watch";
@@ -85,6 +86,7 @@ export function StuckList({ shell, onEnd }: { shell: Shell; onEnd?: () => void }
   const [pages, setPages] = useState(false);
   const [notes, setNotes] = useState(false);
   const [episode, setEpisode] = useState<number | null>(null);
+  const [chapter, setChapter] = useState<number | null>(null);
   const [clips, setClips] = useState(false);
   const [paragraph, setParagraph] = useState(false);
   // Loaded again each time a rescue closes, so states are fresh.
@@ -95,11 +97,12 @@ export function StuckList({ shell, onEnd }: { shell: Shell; onEnd?: () => void }
     setPages(false);
     setNotes(false);
     setEpisode(null);
+    setChapter(null);
     setClips(false);
     setParagraph(false);
     setLoads((n) => n + 1);
   }, []);
-  const over = open !== null || speed || pages || notes || clips || paragraph || episode !== null;
+  const over = open !== null || speed || pages || notes || clips || paragraph || episode !== null || chapter !== null;
   useBackLayer(over, close);
   // In the tab, what opens over the list has the whole screen.
   const { setFocus } = shell;
@@ -110,6 +113,7 @@ export function StuckList({ shell, onEnd }: { shell: Shell; onEnd?: () => void }
   useBackLayer(episode !== null && pages, () => setEpisode(null));
   // An episode opened from a page lies over it; closing it comes back to the list.
   if (episode !== null) return <EpisodeView id={episode} canWrite={shell.canWrite} onEnd={pages ? () => setEpisode(null) : close} />;
+  if (chapter !== null) return <BookReader key={chapter} id={chapter} onEnd={close} onOpen={setChapter} />;
   if (clips) return <ClipFeed onEnd={close} />;
   if (paragraph) return <ParagraphView onEnd={close} />;
   if (open) return <Rescue canWrite={shell.canWrite} word={open} onEnd={close} />;
@@ -124,6 +128,8 @@ export function StuckList({ shell, onEnd }: { shell: Shell; onEnd?: () => void }
       onPages={() => setPages(true)}
       onNotes={() => setNotes(true)}
       onWatch={setEpisode}
+      canWrite={shell.canWrite}
+      onBook={setChapter}
       onClips={shell.canWrite ? () => setClips(true) : undefined}
       onParagraph={shell.canWrite ? () => setParagraph(true) : undefined}
       onEnd={onEnd}
@@ -137,6 +143,8 @@ function StuckRows({
   onPages,
   onNotes,
   onWatch,
+  canWrite,
+  onBook,
   onClips,
   onParagraph,
   onEnd,
@@ -146,6 +154,8 @@ function StuckRows({
   onPages: () => void;
   onNotes: () => void;
   onWatch: (id: number) => void;
+  canWrite: boolean;
+  onBook: (id: number) => void;
   onClips?: () => void;
   /** Write it in Chinese: the owner's only, as it costs money. */
   onParagraph?: () => void;
@@ -155,6 +165,7 @@ function StuckRows({
   const noteCounts = useNoteCounts();
   const episodesOrNull = useEpisodes();
   const episodes = episodesOrNull ?? [];
+  const books = useBooks();
   const pages = useMusePages();
   const latest = pages?.[0] ?? null;
   const news = useMuseNews(latest, noteCounts?.lastAnswer, episodesOrNull);
@@ -190,6 +201,7 @@ function StuckRows({
           }}
           onClips={onClips}
         />
+        {books && <BookRows chapters={books} canWrite={canWrite} onOpen={onBook} />}
         {(total > 0 || (noteCounts?.total ?? 0) > 0 || (pages?.length ?? 0) > 0) && (
           <ul className="cf-muse-tools">
             {latest && (
@@ -229,7 +241,7 @@ function StuckRows({
             )}
           </ul>
         )}
-        {kits && !total && !latest && !episodes.length && <p className="cf-muted">Nothing from Muse yet, and no new or stuck words right now.</p>}
+        {kits && !total && !latest && !episodes.length && !books?.length && <p className="cf-muted">Nothing from Muse yet, and no new or stuck words right now.</p>}
         {kits && total > 0 && (
           <>
             {kits.fresh.length > 0 && (

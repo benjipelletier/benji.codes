@@ -92,6 +92,10 @@ on the landing page. All seven current projects are enabled.
 - **chongfuxi**'s Muse page (`app/api/chongfuxi/musepage.ts`) may quote
   passages from the web, credited with a link; pages are served only to the
   owner.
+- **chongfuxi**'s book chapters (`app/api/chongfuxi/books.ts`) are text its
+  owner or their agent brings in, kept in its store with the easier version
+  written from it. Both are served only to the owner, and neither is ever
+  committed.
 - **chongfuxi**'s catalogue (`app/api/chongfuxi/jjwxc.ts`, `catalog.ts`) indexes
   [晋江文学城](https://www.jjwxc.net)'s public library pages (titles, authors,
   blurbs, tags, cover links) and reads each novel's free first chapter to level

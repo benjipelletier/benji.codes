@@ -8,6 +8,8 @@ const PAGE_MAX = 4_000_000;
 const TIMEOUT_MS = 15_000;
 /** A line needs this many Han characters to be kept: menu items and labels have fewer. */
 const LINE_MIN_HAN = 4;
+/** A line this long is the story's own, not a menu's: a chapter runs from the first of them to the last. */
+const PROSE_LINE = 20;
 
 export class FetchError extends Error {}
 
@@ -49,8 +51,12 @@ function decodeEntities(s: string): string {
 
 const han = (s: string) => (s.match(/[㐀-鿿]/g) ?? []).length;
 
-/** The page's lines with Chinese in, from its article if it marks one, else its body. */
-export function pageText(html: string): { title: string | null; text: string } {
+/**
+ * The page's lines with Chinese in, from its article if it marks one, else
+ * its body. In `prose` (a novel's chapter) a short line between longer ones
+ * is somebody speaking (“嗯。”), so it stays.
+ */
+export function pageText(html: string, opts: { prose?: boolean } = {}): { title: string | null; text: string } {
   const title =
     html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i)?.[1] ??
     html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ??
@@ -60,20 +66,21 @@ export function pageText(html: string): { title: string | null; text: string } {
     .replace(/<(script|style|noscript|svg|template|iframe|nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, "");
   const article = body.match(/<article\b[\s\S]*?<\/article>/i)?.[0] ?? body.match(/<main\b[\s\S]*?<\/main>/i)?.[0];
   if (article && han(article) >= 200) body = article;
-  const text = decodeEntities(
+  const lines = decodeEntities(
     body
       .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/blockquote)\b[^>]*>/gi, "\n")
       .replace(/<[^>]+>/g, ""),
   )
     .split("\n")
-    .map((l) => l.replace(/\s+/g, " ").trim())
-    .filter((l) => han(l) >= LINE_MIN_HAN)
-    .join("\n");
+    .map((l) => l.replace(/\s+/g, " ").trim());
+  const long = lines.flatMap((l, i) => (han(l) >= PROSE_LINE ? [i] : []));
+  const inside = (i: number) => !!opts.prose && long.length > 1 && i > long[0] && i < long[long.length - 1];
+  const text = lines.filter((l, i) => han(l) >= LINE_MIN_HAN || (han(l) > 0 && inside(i))).join("\n");
   return { title: title ? decodeEntities(title).trim().slice(0, 200) : null, text };
 }
 
 /** Fetch a page and keep its Chinese text. */
-export async function fetchPage(raw: string): Promise<{ title: string | null; text: string; url: string }> {
+export async function fetchPage(raw: string, opts: { prose?: boolean } = {}): Promise<{ title: string | null; text: string; url: string }> {
   const url = checkUrl(raw);
   let res: Response;
   try {
@@ -101,7 +108,7 @@ export async function fetchPage(raw: string): Promise<{ title: string | null; te
   } catch {
     html = new TextDecoder("utf-8").decode(bytes);
   }
-  const page = pageText(html);
+  const page = pageText(html, opts);
   if (han(page.text) < 10) throw new FetchError("No Chinese text found on that page.");
   return { ...page, url: url.toString() };
 }

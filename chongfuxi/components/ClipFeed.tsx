@@ -7,10 +7,12 @@
 // Full screen: the video fixed on top, one player for every clip, and under
 // it the clips, one a screen, snapping as they are swiped up. Each plays as
 // it comes to rest, the text hidden: listen, Show, then say whether it was
-// caught. The tally stays on the screen; nothing touches a schedule.
+// caught. The tally stays on the screen, each answer is recorded
+// (lib/activity.ts), and nothing touches a schedule.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ClipFeed as Feed, ClipMode, FeedClip } from "@chongfuxi/lib/api";
+import { did } from "@chongfuxi/lib/activity";
 import { get, today } from "@chongfuxi/lib/client";
 import { displayPinyin } from "@chongfuxi/lib/hanzi";
 import * as wordpage from "@chongfuxi/lib/wordpage";
@@ -240,6 +242,7 @@ export function ClipFeed({ id, start, onEnd }: { id?: number; start?: number; on
   };
   const grade = (c: FeedClip, k: number, got: boolean) => {
     setResults((r) => new Map(r).set(c.key, got));
+    did("clips", got ? "caught" : "missed", { item: `clip:${c.key}`, sentence: c.lines.map((l) => l.zh).join(""), detail: { mode, shown: shown.has(c.key) } });
     setTimeout(() => goTo(k + 1), 280);
   };
   const reveal = (c: FeedClip) => setShown((s) => new Set(s).add(c.key));

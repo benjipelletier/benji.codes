@@ -17019,3 +17019,532 @@ button.cf-how-text {
   color: var(--cf-ink-soft);
   font-size: 13px;
 }
+
+/* ---------------------------------------------------------------- books -- */
+
+/* A chapter to read (Books.tsx): the bar and the card stay at the top, the text runs under them. */
+.cf-bk-book + .cf-bk-book {
+  margin-top: 14px;
+}
+.cf-bk-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 8px 0 6px;
+  font-size: 15px;
+}
+.cf-bk-name span {
+  font-size: 12.5px;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-sofar {
+  color: var(--cf-up);
+}
+.cf-bk-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cf-bk-add h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.cf-bk-add label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-add .cf-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.cf-bk {
+  min-height: 100dvh;
+}
+.cf-bk-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: calc(6px + env(safe-area-inset-top)) max(16px, calc((100% - 688px) / 2)) 8px;
+  background: var(--cf-bg);
+  border-bottom: 1px solid var(--cf-rule);
+}
+.cf-bk-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cf-bk-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.25;
+}
+.cf-bk-title b,
+.cf-bk-title span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cf-bk-title b {
+  font-size: 15px;
+}
+.cf-bk-title span {
+  font-size: 12px;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-mode {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-sunken);
+}
+.cfx .cf-bk-mode button {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--cf-ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cfx .cf-bk-mode button.is-on {
+  background: var(--cf-surface);
+  color: var(--cf-ink);
+  box-shadow: 0 1px 2px rgba(20, 24, 34, 0.12);
+}
+.cf-bk-levels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+.cfx .cf-bk-levels button,
+.cf-bk-levels.is-one p {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: none;
+  color: var(--cf-ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cf-bk-levels.is-one p {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: default;
+}
+.cfx .cf-bk-levels button.is-on {
+  border-color: var(--cf-accent);
+  background: var(--cf-accent-soft);
+  color: var(--cf-ink);
+}
+.cf-bk-levels small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.cf-bk-levels em {
+  font-style: normal;
+  color: var(--cf-up);
+}
+/* How far that version is read, along its foot. */
+.cf-bk-levels i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--cf-up);
+  transition: width 0.3s ease;
+}
+
+.cf-bk-card {
+  position: absolute;
+  left: max(10px, calc((100% - 708px) / 2));
+  right: max(10px, calc((100% - 708px) / 2));
+  top: calc(100% + 6px);
+  max-height: min(46dvh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius);
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow);
+}
+.cf-bk-card p {
+  margin: 0;
+}
+.cfx .cf-bk-card-x {
+  float: right;
+  margin: -8px -10px 0 4px;
+}
+.cf-bk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cf-bk-tags span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--cf-sunken);
+  color: var(--cf-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cf-bk-tags .is-must {
+  background: color-mix(in srgb, var(--cf-new) 22%, transparent);
+  color: var(--cf-ink);
+}
+.cf-bk-tags .is-keep {
+  background: var(--cf-up-soft);
+  color: var(--cf-up);
+}
+.cf-bk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 6px !important;
+  color: var(--cf-ink-soft);
+}
+.cfx .cf-bk-head button.cf-zh {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cf-ink);
+  font-size: 25px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cfx .cf-bk-head .cf-link {
+  min-height: 36px;
+}
+.cf-bk-gloss {
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.cf-bk-note {
+  margin-top: 5px !important;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cf-bk-acts > p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cf-up);
+}
+.cfx .cf-bk-acts > button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid var(--cf-rule-strong);
+  border-radius: var(--cf-radius-sm);
+  background: none;
+  color: var(--cf-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cfx .cf-bk-acts > button.is-main {
+  border-color: var(--cf-accent);
+  background: var(--cf-accent);
+  color: var(--cf-on-accent);
+}
+.cf-bk-sent {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.cf-bk-words {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cfx .cf-bk-words button,
+.cfx .cf-bk-teach button {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--cf-rule);
+  background: none;
+  color: var(--cf-ink);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.cf-bk-words b,
+.cf-bk-teach b {
+  flex: none;
+  font-size: 17px;
+}
+.cf-bk-words span,
+.cf-bk-teach span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cf-ink-soft);
+}
+
+.cf-bk-in {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px max(18px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+.cf-bk-intro h2 {
+  margin: 0 0 4px;
+  font-size: 23px;
+}
+.cf-bk-intro > p {
+  margin: 0 0 8px;
+}
+.cf-bk-fold {
+  border-top: 1px solid var(--cf-rule);
+  font-size: 14px;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--cf-ink);
+  cursor: pointer;
+}
+.cf-bk-fold summary::after {
+  content: "›";
+  margin-left: auto;
+  color: var(--cf-ink-faint);
+}
+.cf-bk-fold[open] summary::after {
+  transform: rotate(90deg);
+}
+.cf-bk-fold summary span {
+  font-weight: 500;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-fold p {
+  margin: 0 0 10px;
+  line-height: 1.55;
+}
+/* Chinese among English takes the English's size, near enough. */
+.cf-bk-fold p .cf-zh,
+.cf-bk-fold p.cf-zh,
+.cf-bk-intro > p .cf-zh,
+.cf-bk-none .cf-zh,
+.cf-bk-acts .cf-zh,
+.cf-bk-end .cf-btn .cf-zh,
+.cf-bk-done .cf-zh {
+  font-size: 1.06em;
+}
+.cf-bk-teach {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.cf-bk-teach i {
+  font-style: normal;
+  color: var(--cf-ink);
+}
+.cf-bk-teach small {
+  flex: none;
+  color: var(--cf-ink-faint);
+}
+.cf-bk-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--cf-ink);
+}
+.cf-bk-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--cf-accent);
+}
+.cf-bk-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: var(--cf-radius);
+  background: var(--cf-accent-soft);
+}
+.cf-bk-refresh p {
+  margin: 0;
+  font-size: 14px;
+}
+.cf-bk-writing {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: var(--cf-radius);
+  background: var(--cf-accent-soft);
+  font-size: 14px;
+}
+.cf-bk-none {
+  margin: 20px 0;
+  line-height: 1.6;
+}
+.cf-bk-text {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cf-rule);
+}
+.cf-bk-text section > .cf-zh {
+  margin: 0 0 0.9em;
+  font-size: 20px;
+  line-height: 2;
+}
+.cf-bk-s {
+  cursor: pointer;
+}
+.cf-bk-s.is-open {
+  background: var(--cf-mark);
+}
+.cf-bk-m {
+  padding: 2px 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cf-bk-m.is-must {
+  background: color-mix(in srgb, var(--cf-new) 26%, transparent);
+}
+.cf-bk-m.is-nice {
+  border-bottom: 2px dotted var(--cf-new);
+  border-radius: 0;
+}
+/* Dealt with: it steps back, and can still be tapped. */
+.cf-bk-m.is-settled {
+  background: none;
+  border-bottom: 1px solid var(--cf-rule-strong);
+  border-radius: 0;
+}
+.cf-bk-m.is-open {
+  outline: 2px solid var(--cf-accent);
+  outline-offset: 1px;
+}
+.cf-bk-peek {
+  margin: 0 0 18px;
+  padding: 8px 12px 4px;
+  border-left: 3px solid var(--cf-accent);
+  border-radius: 0 var(--cf-radius-sm) var(--cf-radius-sm) 0;
+  background: var(--cf-accent-soft);
+}
+.cf-bk-peek p {
+  margin: 0 0 8px;
+  font-size: 17px;
+  line-height: 1.8;
+}
+.cf-bk-peek .cf-bk-peek-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-end {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cf-rule);
+}
+.cf-bk-end h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.cf-bk-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.cf-bk-done b {
+  color: var(--cf-up);
+}
+.cf-bk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.cf-bk-chips > span {
+  width: 100%;
+  font-size: 13px;
+  color: var(--cf-ink-soft);
+}
+.cfx .cf-bk-remove {
+  align-self: center;
+  min-height: 36px;
+  background: none;
+  color: var(--cf-ink-soft);
+}
+.cf-bk-sure p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+/* Room beside the text: the card stands there, and the text makes way for it. */
+@media (min-width: 1100px) {
+  .cf-bk-card {
+    left: auto;
+    right: 24px;
+    top: calc(100% + 18px);
+    width: 340px;
+    max-height: calc(100dvh - 160px);
+  }
+  .cf-bk.has-card .cf-bk-in {
+    transform: translateX(-120px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-bk-levels i {
+    transition: none;
+  }
+}

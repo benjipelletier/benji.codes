@@ -23,9 +23,11 @@ import { StatsPanel } from "./StatsPanel";
 import { LevelPanel } from "./LevelPanel";
 import { WordPageHost } from "./WordWall";
 import { SynonymPageHost } from "./Synonyms";
+import { did, startRecording, watchTaps } from "@chongfuxi/lib/activity";
 import * as aidefs from "@chongfuxi/lib/aidefs";
 import * as back from "@chongfuxi/lib/back";
 import * as outbox from "@chongfuxi/lib/outbox";
+import * as wordpage from "@chongfuxi/lib/wordpage";
 import { routeChoice, setRouteParam } from "@chongfuxi/lib/route";
 import { Loading, Waiting, fmt, message, useBackLayer, useOutbox, type Shell } from "./shared";
 
@@ -123,6 +125,31 @@ export function ChongfuxiApp() {
   const canWrite = Boolean(summary?.viewer.isOwner);
   // Who may undo a definition the model wrote, wherever its AI pill is.
   useEffect(() => aidefs.setOwner(canWrite), [canWrite]);
+
+  // What the owner does is recorded (lib/activity.ts): each tab and how long it was up,
+  // each word page, and every tap. A visitor's isn't.
+  const where = useRef<string>(tab);
+  where.current = focus ? `${tab}:full` : tab;
+  useEffect(() => {
+    if (!canWrite) return;
+    const stop = startRecording();
+    const taps = watchTaps(() => where.current);
+    const pages = wordpage.subscribe(() => {
+      const word = wordpage.openWord();
+      if (word) did(where.current, "word page", { word });
+    });
+    return () => {
+      taps();
+      pages();
+      stop();
+    };
+  }, [canWrite]);
+  useEffect(() => {
+    if (!canWrite || !routed) return;
+    const from = Date.now();
+    did(tab, "open");
+    return () => did(tab, "leave", { ms: Date.now() - from });
+  }, [canWrite, routed, tab]);
 
   const checkArrivals = useCallback(() => {
     get<{ syncs: AnkiSync[] }>("anki-log")

@@ -282,14 +282,14 @@ export function checkParagraph(given: Record<string, unknown>, offered: Trouble[
 }
 
 /** The strongest known deck words, to write the rest with. */
-async function knownWords(sql: Sql, owner: string): Promise<string[]> {
+export async function knownWords(sql: Sql, owner: string, most = KNOWN_SHOWN): Promise<string[]> {
   const rows = (await sql.query(
     `select w.word from chongfuxi_word w
      join chongfuxi_card c on c.owner_email = w.owner_email and c.word = w.word and c.kind = 'read' and c.meaning_id is null
      where w.owner_email = $1 and w.status = 'deck' and not c.suspended and c.state > 0
      order by c.stability desc nulls last, w.word
      limit $2`,
-    [owner, KNOWN_SHOWN],
+    [owner, most],
   )) as unknown as Array<{ word: string }>;
   return rows.map((r) => r.word);
 }

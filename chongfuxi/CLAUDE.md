@@ -3148,6 +3148,107 @@ YouTube chapter feature".
 - Tested against a local Postgres (parsing, prep, the list, coverage) and in
   the browser with stand-in data: the cloud session can't fetch subtitles.
 
+## Books: a chapter to read
+
+The owner asked for "a Genius-style annotated reader for Chinese text" that
+fits their own vocabulary, with an easier version of the text to read first.
+On Muse, "Read" lists books by chapter (`components/Books.tsx`); Add a chapter
+takes pasted text or a link. It is episodes over again and uses their parts:
+`app/api/chongfuxi/books.ts` (its top comment says which), `lib/books.ts` for
+what the two sides share, `bookrewrite.ts` for the app's own writing.
+
+What the owner decided, as they said it:
+
+- **Two versions, not three**: 简单版 and 原文 ("is two better in general?").
+  `LEVELS` in `lib/books.ts` holds which there are; 进阶版 (level 2) is still
+  described there, so adding 2 to the list brings it back.
+- **No easy version once 原文 is over 98% known** (`OWN_FEET`): no switch, no
+  model call. One already part read can be finished.
+- **Nothing rewrites itself.** They wanted the easy version to follow their
+  vocabulary, then: "forget the rebuilding now? … we rebuild only when makes
+  sense". So it is written once and kept. When what is unread has become
+  clearly too easy (`outgrown`), a small Refresh rewrites the unread part, on
+  a press.
+- **A whole chapter in one version, then the other**, with progress kept for
+  each. Finishing 简单版 offers 原文 from the top; the retelling questions come
+  after 原文 (`QUESTIONS_AFTER`).
+
+How it works:
+
+- A chapter is cut into chunks (paragraph groups, `chunkText`), and chunk N of
+  one version tells what chunk N of the other does, so switching keeps the
+  place: the chunk, and how far into it.
+- 简单版 aims for 93 to 97% known (`LEVEL_BAND`; `bandFor` lifts it when the
+  original is already near). The must-words stay in. Each try is measured, the
+  one nearest the band is kept, `TRIES_MAX` (3) at most. The app writes it on a
+  press with Look up's model and key, or the agent posts it.
+- Highlights: must solid, nice dotted; Pleasure hides nice. Only the first
+  time in a chapter unless "repeat" is on. A tap opens the card: over the text
+  on a phone, beside it on a wide screen. In 简单版 only must-words are lit and
+  they open cards too (`LEVEL_SHOWS`; the first request had no cards there).
+- A tap on a sentence opens it alone, with the words in it that aren't known,
+  Hear it, and the same chunk in the other version. Each sentence has a
+  lasting `key` (`sentenceKey`), meant for a picture of it: not built, since
+  who draws it is the owner's to choose.
+- Card actions: Add to deck is the usual one-word addition (`addWords`); Book
+  only leaves it be; Already know it counts the word as known in every book.
+  That one is kept in `chongfuxi_book_word`, not the deck, so nothing is
+  scheduled and the rest of the app's shares don't move.
+- A chunk is read once it has been on screen long enough for its length.
+
+The share known is the shared analyser's, with two things put right **here
+only**: names count as known and are kept whole when the text is split
+(顾三平和 was cut 顾三 + 平和), and so do words among the commonest
+(`COMMON`) the owner never put in the deck. The shared measure is untouched,
+since episodes, readings and their milestones lean on it; so a chapter's
+figure here is higher than `agent/muse/measure` gives for the same text, and
+`rawKnown` is that one.
+
+The agent's side, same token as `agent/lists`:
+
+- `GET agent/books` lists chapters; `?id=` is the brief for one: chunks,
+  unknown words with counts, trouble words, likely names, shares.
+- `POST agent/books` brings a chapter in (text, or a link the server reads).
+- `POST agent/books/prep`: words must, nice or skip with `keep`, names,
+  questions. The first 30 must-words are filed as `Muse/<book>/预习/<chapter>`.
+- `POST agent/books/annotations`: the cards. Posting a chunk again replaces
+  its own; `failed` says what wasn't taken and why.
+- `POST agent/books/levels`: `{ id, chunks: [{ index, level1 }] }`, answered
+  with the share known, what was too hard and whether to try again.
+
+Without an agent a chapter still reads: unknown words are lit from the
+dictionary, with no notes.
+
+Tables (`chongfuxi_book`, `_book_chapter`, `_book_text`, `_book_progress`,
+`_book_word`, `_book_retell`) make themselves on first use. The text is
+somebody's book: served to the owner only, never put in the repo, test text
+included (`check-books.ts` invents its own).
+
+Tested with `check-books.ts` against a local Postgres and an invented deck,
+and the screens in a simulated page with a stand-in for the model. Not yet on
+a phone, against the real deck, or with the real model's rewrites.
+
+## What the owner does, recorded
+
+"Every interaction I make in the app should be recorded somehow." One line an
+act in `chongfuxi_activity` (`app/api/chongfuxi/activity.ts`): when, which
+screen, what, and where it applies the word, the grammar, the sentence, the
+version and how long. Append-only and a record only: nothing reads it to
+schedule, unlock or measure anything. The owner's visits only.
+
+- Every screen: opened, left and for how long; every tap on something
+  pressable, by its label; word pages opened.
+- Clips: caught or missed.
+- Books: opened, each chunk read and for how long, switches, cards, sentences,
+  audio, word actions, answers.
+- **Not** recorded: anything typed (answers and searches stay in their own
+  tables), and swipes, which the review log already has when they grade.
+
+`did(screen, act, …)` (`lib/activity.ts`) records from any handler; events go
+in batches and wait on the device while offline. A screen that records its own
+taps in more detail marks its root `data-records`. Read back at
+`/api/chongfuxi/activity` (owner) or `agent/activity` (`?days=&screen=&word=`).
+
 ## Bug reports
 
 The owner files bugs from any screen: a slim tab on the right edge (owner
@@ -3337,6 +3438,9 @@ Scripts (`npx tsx --env-file=.env.local chongfuxi/scripts/<name>`):
   under an invented owner that is deleted afterwards. Run it after touching
   `lib/schedule.ts`, `lib/review.ts`, `lib/unlock.ts` or anything in
   `app/api/chongfuxi/`.
+- `check-books.ts` — a chapter from import to its last word action, on
+  invented text under an invented owner. Run it after touching
+  `app/api/chongfuxi/books.ts`, `bookrewrite.ts` or `lib/books.ts`.
 - `reseed.ts [--dry-run]` — re-apply the seeding rule to cards not yet
   answered here.
 - `order-defs.ts [--dry-run]` — order every word's tied dictionary entries

@@ -3,6 +3,7 @@
 import type { ReviveCategory } from "./revive";
 import type { Definition } from "./dict";
 import type { CardKind, Grade } from "./schedule";
+import type { Band, BookLevel, BookMode, BookSentence, MarkTier } from "./books";
 
 export interface Viewer {
   /** The deployment has a database and an owner. */
@@ -2013,4 +2014,138 @@ export interface CatalogDetail extends CatalogItem {
   names: string[];
   /** The sample's words not known, most said first. */
   newList: Array<{ word: string; count: number; pinyin: string | null; gloss: string | null }>;
+}
+
+/** What an annotation in a book is about. "new" is the app's own, on a word not known that nobody has annotated. */
+export type BookNoteKind = "trouble" | "slang" | "grammar" | "culture" | "meaning" | "chengyu" | "plot" | "dialect" | "new";
+
+/** What the owner did with a word met in a book: into the deck, for this book only, or known already (in every book). */
+export type BookWordAction = "deck" | "bookOnly" | "known";
+
+/** A highlight in a chapter and its card. */
+export interface BookMark {
+  tier: MarkTier;
+  kind: BookNoteKind;
+  /** The word its buttons act on; null for a note on a phrase that isn't one. */
+  word: string | null;
+  /** As it stands in the original. */
+  quote: string;
+  pinyin: string | null;
+  /** What it means here. */
+  gloss: string | null;
+  /** Why or how it is used here, or what to tell it apart from. */
+  note: string | null;
+  /** Useful beyond this book. */
+  keep: boolean;
+  /** A dictionary or corpus word, so it can go in the deck. */
+  addable: boolean;
+  inDeck: boolean;
+  action: BookWordAction | null;
+  /** Why it is a trouble word, when it is one. */
+  trouble: string | null;
+  /** Written by the agent, or made by the app from the dictionary. */
+  by: "agent" | "app";
+}
+
+export interface BookLevelState {
+  /** Every chunk has a text at this level. */
+  has: boolean;
+  /** Share of its words known now (0–1), names and very common words counted as known. */
+  known: number | null;
+  /** The share it aims for; null for the original. */
+  band: Band | null;
+  tries: number;
+  by: string | null;
+  at: number | null;
+  /** The owner's vocabulary has outgrown it: writing the part not read yet again is offered. */
+  outgrown: boolean;
+}
+
+/** How far a chapter is read at one level: each level is read, and finished, on its own. */
+export interface BookProgress {
+  /** Chunks read at this level (a chunk skipped, or read at another level, isn't one). */
+  read: number[];
+  /** Where the reader was last. */
+  chunk: number;
+  /** When it was finished, and how many times. */
+  doneAt: number | null;
+  times: number;
+  at: number;
+}
+
+/** A chapter in the library: names and figures only. */
+export interface BookChapterListed {
+  id: number;
+  bookId: number;
+  book: string;
+  author: string | null;
+  index: number;
+  title: string;
+  /** Chinese characters. */
+  chars: number;
+  chunks: number;
+  /** Share of the original known when last measured (0–1). */
+  known: number | null;
+  prepped: boolean;
+  annotated: boolean;
+  /** Which rewrites are there. */
+  levels: BookLevel[];
+  progress: Partial<Record<BookLevel, BookProgress>>;
+  at: number;
+  updatedAt: number;
+}
+
+export interface BookChapterView extends BookChapterListed {
+  sourceUrl: string | null;
+  /** By chunk, then level (null where it isn't written), then paragraph, then sentence. */
+  text: Array<Record<BookLevel, BookSentence[][] | null>>;
+  marks: BookMark[];
+  /** The levels it has now (lib/books.ts levelsFor). */
+  offered: BookLevel[];
+  state: Record<BookLevel, BookLevelState>;
+  /** The original as the shared measure has it: names and common words not in the deck count as unknown. */
+  rawKnown: number;
+  /** Words counted as known for being very common, though they aren't in the deck. */
+  common: string[];
+  names: string[];
+  /** The must-words, in the order to learn them. */
+  teach: Array<{ word: string; pinyin: string | null; gloss: string | null; note: string | null; keep: boolean; count: number; inDeck: boolean; action: BookWordAction | null }>;
+  /** Where they are filed. */
+  list: string | null;
+  questions: Array<{ zh: string; en: string }>;
+  retells: Retell[];
+  prefs: { level: BookLevel; mode: BookMode; repeats: boolean };
+  /** Words whose cards were opened in it before. */
+  tapped: string[];
+  next: { id: number; title: string } | null;
+  /** The app can write rewrites itself (a model key is set). */
+  canWrite: boolean;
+}
+
+/** Where the app is in writing a level: a run of chunks, and the try at it. */
+export interface BookRewriteStep {
+  from: number;
+  to: number;
+  tries: number;
+}
+
+/** Something the owner did in the app (app/api/chongfuxi/activity.ts). */
+export interface Activity {
+  /** When (ms). */
+  at: number;
+  /** Where: "books", "clips", "tab"... */
+  screen: string;
+  /** What: "open", "card", "level"... */
+  act: string;
+  /** What it was in or on: "chapter:12", "episode:3". */
+  item?: string;
+  word?: string;
+  /** A grammar pattern, as its note names it. */
+  grammar?: string;
+  /** The Chinese it stood in. */
+  sentence?: string;
+  level?: number;
+  /** Time spent (ms). */
+  ms?: number;
+  detail?: Record<string, unknown>;
 }

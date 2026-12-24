@@ -144,6 +144,7 @@ function sourceLabel(source: string): string {
   if (source.startsWith("list:")) return `from ${source.slice(5).split("/").pop()}`;
   if (source.startsWith("lookup:")) return "from Look up";
   if (source.startsWith("episode:")) return `from ${source.slice(8)}`;
+  if (source.startsWith("book:")) return `from ${source.slice(5)}`;
   if (source.startsWith("text:")) return `from ${source.slice(5)}`;
   return source;
 }

@@ -162,6 +162,12 @@ const nextConfig: NextConfig = {
     "/api/chongfuxi/reading": ["./chongfuxi/data/cedict.txt"],
     "/api/chongfuxi/agent/reading": ["./chongfuxi/data/cedict.txt"],
     "/api/chongfuxi/agent/reading/check": ["./chongfuxi/data/cedict.txt"],
+    // Books: chapters split into words and measured, traditional made simplified, the commonest words
+    // counted as known; a word added to the deck links a chengyu into 龙库.
+    "/api/chongfuxi/books": ["./chongfuxi/data/cedict.txt", "./chongfuxi/data/frequency.txt", "./longku/data/chengyu.json"],
+    "/api/chongfuxi/agent/books": ["./chongfuxi/data/cedict.txt", "./chongfuxi/data/frequency.txt"],
+    "/api/chongfuxi/agent/books/prep": ["./chongfuxi/data/cedict.txt", "./chongfuxi/data/frequency.txt", "./longku/data/chengyu.json"],
+    "/api/chongfuxi/agent/books/levels": ["./chongfuxi/data/cedict.txt", "./chongfuxi/data/frequency.txt"],
     // iFake Pro's standards library is the jazz project's iReal file, read at run time.
     "/api/ifakepro/standards": ["./jazz/charts_raw/jazz.ireal"],
     "/api/ifakepro/standards/[index]": ["./jazz/charts_raw/jazz.ireal"],
