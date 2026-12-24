@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Caveat, DM_Sans, Fraunces } from "next/font/google";
+import caveat from "@/fonts/caveat/caveat.module.css";
+import caveatLatin from "@/fonts/caveat/caveat-latin.woff2";
+import sans from "@/fonts/dm-sans/dm-sans.module.css";
+import sansLatin from "@/fonts/dm-sans/dm-sans-latin.woff2";
+import serif from "@/fonts/fraunces/fraunces.module.css";
+import serifLatin from "@/fonts/fraunces/fraunces-italic-latin.woff2";
+import { preloadFonts } from "@/fonts/preload";
 import ReasonsJar from "./ReasonsJar";
 import { MOM } from "./reasons";
-
-const caveat = Caveat({ subsets: ["latin"], weight: ["600", "700"], variable: "--f-hand" });
-const sans = DM_Sans({ subsets: ["latin"], weight: ["400", "600"], variable: "--f-sans" });
-const serif = Fraunces({ subsets: ["latin"], style: ["italic"], axes: ["SOFT", "WONK", "opsz"], variable: "--f-serif" });
 
 const TITLE = `Happy birthday, ${MOM}`;
 const LINE = "63 reasons I love you, one for every year. \u2764\ufe0f Benji";
@@ -20,6 +22,7 @@ export const metadata: Metadata = {
 };
 
 export default function MomPage() {
+  preloadFonts(caveatLatin, sansLatin, serifLatin);
   return (
     <div className={`${caveat.variable} ${sans.variable} ${serif.variable}`}>
       <ReasonsJar />

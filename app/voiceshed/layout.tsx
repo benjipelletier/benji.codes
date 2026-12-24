@@ -1,14 +1,18 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono, Instrument_Serif, Noto_Music } from 'next/font/google';
+import sans from '@/fonts/geist/geist.module.css';
+import sansLatin from '@/fonts/geist/geist-latin.woff2';
+import mono from '@/fonts/geist-mono/geist-mono.module.css';
+import monoLatin from '@/fonts/geist-mono/geist-mono-latin.woff2';
+import serif from '@/fonts/instrument-serif/instrument-serif.module.css';
+import serifLatin from '@/fonts/instrument-serif/instrument-serif-latin.woff2';
+import serifItalicLatin from '@/fonts/instrument-serif/instrument-serif-italic-latin.woff2';
+import music from '@/fonts/noto-music/noto-music.module.css';
+import { preloadFonts } from '@/fonts/preload';
 import '@voiceshed/styles/voiceshed.css';
 
-// Self-hosted through next/font, so they're /_next/static files the service
+// Our own copies (see fonts/), so they're /_next/static files the service
 // worker keeps: the app looks the same with no connection. Noto Music is the
 // fallback for ♭ ♯ ♮, which the other faces don't have.
-const serif = Instrument_Serif({ weight: '400', style: ['normal', 'italic'], subsets: ['latin'], variable: '--vs-serif', display: 'swap' });
-const sans = Geist({ subsets: ['latin'], variable: '--vs-sans', display: 'swap' });
-const mono = Geist_Mono({ subsets: ['latin'], variable: '--vs-mono', display: 'swap' });
-const music = Noto_Music({ weight: '400', subsets: ['music'], variable: '--vs-music', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
   title: 'Voiceshed · jazz piano voicings, faster',
@@ -38,5 +42,6 @@ export const viewport: Viewport = {
 };
 
 export default function VoiceshedLayout({ children }: { children: React.ReactNode }) {
+  preloadFonts(sansLatin, monoLatin, serifLatin, serifItalicLatin);
   return <div className={`vsh ${serif.variable} ${sans.variable} ${mono.variable} ${music.variable}`}>{children}</div>;
 }

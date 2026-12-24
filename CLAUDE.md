@@ -86,6 +86,10 @@ on the landing page. All seven current projects are enabled.
   fonts (Petaluma Script for chords, Petaluma Text for SMuFL music signs),
   shipped unmodified in `public/ifakepro/fonts/` under the SIL Open Font
   License 1.1 (`OFL.txt` alongside).
+- **Fonts** for `/mom`, `/voiceshed` and `/chongfuxi` are Google Fonts files
+  kept unmodified in `fonts/`, each with its SIL Open Font License 1.1. Never
+  import `next/font/google`: when Google answers with a link Turbopack can't
+  read, the whole site's build fails (`fonts/README.md`).
 - **chongfuxi** fetches song lyrics from [LRCLIB](https://lrclib.net) when a
   Spotify link is added (`app/api/chongfuxi/spotify.ts`), splits them into
   words and keeps only the words; the lyrics themselves aren't stored.

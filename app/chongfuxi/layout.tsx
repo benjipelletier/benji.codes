@@ -1,14 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_SC } from "next/font/google";
+import latin from "@/fonts/inter/inter.module.css";
+import interLatin from "@/fonts/inter/inter-latin.woff2";
+import interLatinExt from "@/fonts/inter/inter-latin-ext.woff2";
+import han from "@/fonts/noto-sans-sc/noto-sans-sc.module.css";
+import { preloadFonts } from "@/fonts/preload";
 import "@chongfuxi/styles/chongfuxi.css";
 
 // Inter for Latin: one of the few UI faces with every pinyin vowel (ǎ ǐ ǒ ǔ ǖ
 // ǘ ǚ ǜ), so a syllable never falls back mid-word. Noto Sans SC for Chinese,
 // as a web font so every weight is real on the phone rather than a system
-// face bolded by the browser. Both variable, so 550 and 650 are exact.
-const latin = Inter({ subsets: ["latin", "latin-ext"], variable: "--cf-font-latin", display: "swap" });
-// Served in unicode-range slices: only the characters on screen are fetched.
-const han = Noto_Sans_SC({ preload: false, variable: "--cf-font-han", display: "swap" });
+// face bolded by the browser. Both variable, so 550 and 650 are exact. Both
+// are our own copies (see fonts/); Noto Sans SC is in unicode-range slices, so
+// only the characters on screen are fetched.
 // The tab icons' characters in LXGW WenKai (霞鹜文楷), a modern regular script.
 // Five characters, so only those are fetched: a few KB, not the whole face.
 const TAB_GLYPHS = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&text=${encodeURIComponent("复卡查统入魚记停重习会思看级")}&display=block`;
@@ -44,6 +47,7 @@ export const viewport: Viewport = {
 };
 
 export default function ChongfuxiLayout({ children }: { children: React.ReactNode }) {
+  preloadFonts(interLatin, interLatinExt);
   return (
     <div className={`${latin.variable} ${han.variable}`} style={{ display: "contents" }}>
       <link rel="stylesheet" href={TAB_GLYPHS} precedence="default" />

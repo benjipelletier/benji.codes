@@ -746,7 +746,7 @@ open, on `online`, after a session and every 2 min while anything waits:
 push, pull (dirty schedules keep the device copy), tunes weekly, My charts
 every time (kept in IndexedDB `meta` as `charts`; a failed fetch keeps the
 device copy), then the pages
-and their `/_next/static` code (fonts included, via next/font) through the
+and their `/_next/static` code (fonts included, from `fonts/`) through the
 service worker (production only). Tested on a production build: opened online,
 cut off, reloaded all three pages, reviewed, ran a tune, reconnected, uploaded.
 
