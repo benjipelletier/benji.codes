@@ -199,7 +199,7 @@ rejected as too themed. Keep it that way:
 - Type: Inter for Latin (one of the few UI faces with every pinyin vowel, ǎ ǐ
   ǒ ǔ ǖ ǘ ǚ ǜ; Figtree, DM Sans, Manrope, Geist and most others lack some, so
   a syllable would fall back mid-word) and Noto Sans SC for Chinese, heavy
-  and large. Both are web fonts through `next/font` in
+  and large. Both are web fonts, our own copies in `fonts/`, set in
   `app/chongfuxi/layout.tsx`, so the phone gets real weights; CSS names them
   as `var(--cf-zh)` and the `.cfx` default. No serif or brush faces, no
   schoolbook or paper motifs.
