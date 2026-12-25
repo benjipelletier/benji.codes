@@ -74,7 +74,7 @@ export function useMuseNew(): boolean {
 /**
  * Muse's tab (the owner asked for "all this Muse stuff in its own page with a
  * button at the bottom"; it was a full-screen list opened from Today): its
- * page, Watch, earlier pages, the speed round, notes, new and stuck words.
+ * page, Read, Watch, earlier pages, the speed round, notes, new and stuck words.
  * Anything opened from it (a page, an episode, a word's kit) takes the
  * whole screen, and back comes to the tab. With `onEnd`, it is a screen of
  * its own with a close button instead.
@@ -190,8 +190,9 @@ function StuckRows({
       )}
       <div className="cf-rescue-in">
         {!kits && <Loading label="Finding them…" />}
-        {/* Writing it in Chinese leads (the owner's pick over Muse's daily page); watching next; the smaller things as one list. */}
+        {/* Writing it in Chinese leads (the owner's pick over Muse's daily page); reading next, over the long Watch list, then watching; the smaller things as one list. */}
         {onParagraph && <ParagraphLead onOpen={onParagraph} />}
+        <BookRows library={books} canWrite={canWrite} onOpen={onBook} />
         <EpisodeRows
           episodes={episodes}
           isNew={news.episode}
@@ -201,7 +202,6 @@ function StuckRows({
           }}
           onClips={onClips}
         />
-        {books && <BookRows chapters={books} canWrite={canWrite} onOpen={onBook} />}
         {(total > 0 || (noteCounts?.total ?? 0) > 0 || (pages?.length ?? 0) > 0) && (
           <ul className="cf-muse-tools">
             {latest && (
@@ -241,7 +241,7 @@ function StuckRows({
             )}
           </ul>
         )}
-        {kits && !total && !latest && !episodes.length && !books?.length && <p className="cf-muted">Nothing from Muse yet, and no new or stuck words right now.</p>}
+        {kits && !total && !latest && !episodes.length && !books.chapters?.length && <p className="cf-muted">Nothing from Muse yet, and no new or stuck words right now.</p>}
         {kits && total > 0 && (
           <>
             {kits.fresh.length > 0 && (

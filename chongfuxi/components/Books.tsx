@@ -15,21 +15,40 @@ import type { BookChapterListed, BookChapterView, BookMark, BookNoteKind, BookPr
 import { did } from "@chongfuxi/lib/activity";
 import { LEVEL_NAME, LEVEL_SHOWS, LEVELS, OWN_FEET, QUESTIONS_AFTER, hanCount, showsTier, type BookLevel, type BookMode, type BookSentence } from "@chongfuxi/lib/books";
 import { get, send } from "@chongfuxi/lib/client";
+import { signInWithGoogle } from "@chongfuxi/lib/auth-client";
 import { displayPinyin } from "@chongfuxi/lib/hanzi";
 import * as wordpage from "@chongfuxi/lib/wordpage";
 import { say } from "./Drill";
 import { Question } from "./Reading";
 import { Loading, Sheet, fmt, message, useBackLayer } from "./shared";
 
+export interface Library {
+  /** Null while they load, or when they couldn't be. */
+  chapters: BookChapterListed[] | null;
+  /** Why they couldn't be loaded. */
+  error: string | null;
+  retry: () => void;
+}
+
 /** The chapters there are, by book. */
-export function useBooks(): BookChapterListed[] | null {
+export function useBooks(): Library {
   const [chapters, setChapters] = useState<BookChapterListed[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
+    let gone = false;
     get<{ chapters: BookChapterListed[] }>("books")
-      .then((r) => setChapters(r.chapters))
-      .catch(() => setChapters([]));
+      .then((r) => !gone && setChapters(r.chapters))
+      .catch((e) => !gone && setError(message(e)));
+    return () => {
+      gone = true;
+    };
+  }, [tries]);
+  const retry = useCallback(() => {
+    setError(null);
+    setTries((n) => n + 1);
   }, []);
-  return chapters;
+  return { chapters, error, retry };
 }
 
 /** One decimal, rounded down, as episodes show it: 97.96% never reads as 98%. */
@@ -55,26 +74,59 @@ function readSoFar(c: BookChapterListed): string[] {
   });
 }
 
-/** The library, a group on the Muse tab: each book, its chapters in order, and bringing one in. */
-export function BookRows({ chapters, canWrite, onOpen }: { chapters: BookChapterListed[]; canWrite: boolean; onOpen: (id: number) => void }) {
+/**
+ * The library, a group near the top of the Muse tab: each book, its chapters
+ * in order, and bringing one in. Always there, loading, empty, failed or
+ * signed out, each said (under Watch and silent, the owner couldn't find it).
+ */
+export function BookRows({ library, canWrite, onOpen }: { library: Library; canWrite: boolean; onOpen: (id: number) => void }) {
+  const { error, retry } = library;
+  const chapters = useMemo(() => library.chapters ?? [], [library.chapters]);
   const [adding, setAdding] = useState(false);
   const books = useMemo(() => {
     const by = new Map<number, BookChapterListed[]>();
     for (const c of chapters) by.set(c.bookId, [...(by.get(c.bookId) ?? []), c]);
     return [...by.values()];
   }, [chapters]);
-  if (!chapters.length && !canWrite) return null;
   return (
     <section className="cf-revive-group cf-read-group cf-books">
       <h3 className="cf-revive-h cf-watch-h">
         Read {chapters.length > 0 && <span>{fmt(chapters.length)}</span>}
-        {canWrite && (
+        {canWrite && chapters.length > 0 && (
           <button className="cf-link cf-clips-btn" onClick={() => setAdding(true)}>
             Add a chapter
           </button>
         )}
       </h3>
-      {!chapters.length && <p className="cf-muted cf-stuck-about">Bring in a chapter of a Chinese book to read it in an easy version, then as written.</p>}
+      {error ? (
+        <>
+          <p className="cf-error">Your chapters couldn&apos;t be loaded: {error}</p>
+          <div className="cf-buttons">
+            <button className="cf-btn cf-btn-ghost" onClick={retry}>
+              Try again
+            </button>
+          </div>
+        </>
+      ) : !library.chapters ? (
+        <Loading label="Opening your books…" />
+      ) : (
+        !chapters.length && (
+          <>
+            <p className="cf-muted cf-stuck-about">
+              Bring in a chapter of a Chinese book to read it in an easy version, then as written.
+            </p>
+            <div className="cf-buttons">
+              {canWrite ? (
+                <button className="cf-btn" onClick={() => setAdding(true)}>
+                  Add a chapter
+                </button>
+              ) : (
+                <SignIn />
+              )}
+            </div>
+          </>
+        )
+      )}
       {books.map((cs) => (
         <div key={cs[0].bookId} className="cf-bk-book">
           <p className="cf-bk-name">
@@ -118,6 +170,28 @@ export function BookRows({ chapters, canWrite, onOpen }: { chapters: BookChapter
         />
       )}
     </section>
+  );
+}
+
+/** Signed out: the way in, here as well as in the menu, and what stopped it if it fails. */
+function SignIn() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = () => {
+    setBusy(true);
+    setError(null);
+    signInWithGoogle().catch((e) => {
+      setError(message(e));
+      setBusy(false);
+    });
+  };
+  return (
+    <>
+      <button className="cf-btn" disabled={busy} onClick={go}>
+        {busy ? "Opening…" : "Sign in to add a chapter"}
+      </button>
+      {error && <p className="cf-error">{error}</p>}
+    </>
   );
 }
 
