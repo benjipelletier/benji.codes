@@ -27,6 +27,7 @@ export function SessionPage({ id }: { id: string }) {
   const [trouble, setTrouble] = useState('');
   const [now, setNow] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -119,31 +120,42 @@ export function SessionPage({ id }: { id: string }) {
         </div>
       )}
       {done && !s.blocks.length && <p className="tk-card">No playing was found in this recording.</p>}
-      <ol className="tk-list">
-        {s.blocks.map((b) => (
-          <li key={b.start} className={`tk-card tk-block${now >= b.start && now < b.end ? ' on' : ''}`}>
-            <button type="button" className="tk-row" onClick={() => playFrom(b.start)}>
-              <span className="tk-what">
-                <strong>{nameOf(b)}</strong>
-                <span className="tk-facts">
-                  <span className={`tk-chip k-${b.type}`}>{[KIND[b.type], times(b)].filter(Boolean).join(' ')}</span>
-                  <span>{tempo(b)}</span>
-                </span>
-              </span>
-              <span className="tk-at">{clock(b.start)}</span>
-            </button>
-            {b.check.length > 0 && <p className="tk-check">Check this one: {b.check.join('; ')}</p>}
-            {(b.key || b.chords || b.tags.length > 0) && (
-              <details>
-                <summary>More</summary>
-                <p>{[b.key && `Key of ${b.key}`, b.form && `${b.form}${b.bars ? `, ${b.bars} bars` : ''}`, b.instrument].filter(Boolean).join('. ')}</p>
-                {b.tags.length > 0 && <p>{b.tags.join(', ')}</p>}
-                {b.chords && <pre>{b.chords}</pre>}
-              </details>
-            )}
-          </li>
-        ))}
-      </ol>
+      {s.blocks.length > 0 && (
+        <ol className="tk-card tk-rows">
+          {s.blocks.map((b) => {
+            const more = Boolean(b.key || b.chords || b.tags.length);
+            return (
+              <li key={b.start} className={`k-${b.type}${now >= b.start && now < b.end ? ' on' : ''}`}>
+                <div className="tk-line">
+                  <button type="button" className="tk-row" onClick={() => playFrom(b.start)}>
+                    <span className="tk-what">
+                      <strong>{nameOf(b)}</strong>
+                      <span className="tk-facts">
+                        <span className="tk-kind">{[KIND[b.type], times(b)].filter(Boolean).join(' ')}</span>
+                        <span>{tempo(b)}</span>
+                      </span>
+                    </span>
+                    <span className="tk-at">{clock(b.start)}</span>
+                  </button>
+                  {more && (
+                    <button type="button" className="tk-more" aria-expanded={open === b.start} aria-label={`More about ${nameOf(b)} at ${clock(b.start)}`} onClick={() => setOpen(open === b.start ? null : b.start)}>
+                      <Icon name="down" size={18} />
+                    </button>
+                  )}
+                </div>
+                {b.check.length > 0 && <p className="tk-check">Check this one: {b.check.join('; ')}</p>}
+                {open === b.start && (
+                  <div className="tk-details">
+                    <p>{[b.key && `Key of ${b.key}`, b.form && `${b.form}${b.bars ? `, ${b.bars} bars` : ''}`, b.instrument].filter(Boolean).join('. ')}</p>
+                    {b.tags.length > 0 && <p>{b.tags.join(', ')}</p>}
+                    {b.chords && <pre>{b.chords}</pre>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </main>
   );
 }

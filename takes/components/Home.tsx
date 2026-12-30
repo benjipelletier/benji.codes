@@ -33,8 +33,10 @@ function Card({ s, job }: { s: Session; job?: Job }) {
   return (
     <li className="tk-card tk-session">
       <Link href={`/takes/${s.id}`} className="tk-open">
-        <strong>{s.name}</strong>
-        <span className="tk-quiet">{day(s.recordedAt)}{s.length ? `, ${clock(s.length)}` : ''}</span>
+        <span className="tk-title">
+          <strong>{s.name}</strong>
+          <span className="tk-quiet">{day(s.recordedAt)}{s.length ? `, ${clock(s.length)}` : ''}</span>
+        </span>
         {s.blocks.length > 0 && <Strip session={s} />}
         {tunes.length > 0 && <span className="tk-tunes">{tunes.join(', ')}</span>}
       </Link>
