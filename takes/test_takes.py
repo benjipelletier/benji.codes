@@ -1,68 +1,66 @@
-"""uv run --with pytest --with librosa --with openai --with imageio-ffmpeg --with soundfile pytest"""
+"""uv run --with pytest --with-requirements takes.py pytest"""
 import json
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 import demo
 import listen
-import measure
+import notes
 import takes
 
 
 @pytest.fixture(scope="module")
-def session():
-    y, truth = demo.session()
-    regions, found = measure.measure(y)
-    return y, truth, regions, found
-
-
-def test_counts_every_time_through(session):
-    _, truth, _, found = session
-    # The solo is a loose copy of the form, so it may or may not match; it isn't checked.
-    want = [t for t in truth if t["type"] not in ("solo", "exercise") and t["complete"]]
-    solo = next(t for t in truth if t["type"] == "solo")
-    got = [p for p in found if p.complete and p.end < 278 and not solo["start"] - 2 < p.start < solo["end"]]
-    assert len(got) == len(want)
-    for p, t in zip(got, want):
-        assert abs(p.start - t["start"]) < 3 and abs(p.end - t["end"]) < 3
-    assert len({p.part for p in got[:4]}) == 1 and got[0].part != got[4].part
-
-
-def test_false_start_is_partial(session):
-    *_, found = session
-    assert not found[0].complete and found[0].start < 17 and all(p.complete for p in found[1:])
-
-
-def test_speeding_up_shows(session):
-    *_, found = session
-    heads = [p.bpm for p in found if p.complete][:4]
-    assert heads == sorted(heads)
-    assert heads[3] / heads[0] == pytest.approx(138 / 120, abs=0.05)
-
-
-def test_tempo_of_a_slow_tune(session):
-    *_, found = session
-    slow = [p.bpm for p in found if p.complete and 170 < p.start < 275]
-    # Whether to count it at 88 or 176 can't be told from the sound; merge() settles it
-    # with the model's tempo.
-    if slow[0] > 130:
-        slow = [b / 2 for b in slow]
-    assert slow == pytest.approx([88, 92, 92, 94, 96], abs=2)
-
-
-def test_nothing_repeats_in_tunes_played_once():
-    p = demo.Piano(1)
+def head():
+    """Two times through a 16-bar tune at 120, after a second of silence."""
+    p = demo.Piano(3)
     p.rest(1)
-    p.chorus(demo.SAINTS, "head", 120)
-    p.rest(1)
-    assert [x for x in measure.measure((p.audio[:int(p.now * demo.SR)] / 2).astype("float32"))[1] if x.complete] == []
+    for _ in range(2):
+        p.chorus(demo.SAINTS, "head", 120)
+    p.rest(3)
+    y = p.audio[:int(p.now * demo.SR)]
+    return (y / np.abs(y).max() * 0.8).astype("float32"), p.truth
+
+
+def test_rows_line_up_with_the_form(head):
+    y, truth = head
+    [s] = notes.read(y)
+    assert s["start"] == pytest.approx(1, abs=0.3)
+    assert takes.speed(s["beats"], s["start"], s["end"], 120) == pytest.approx(120, abs=1)
+    first, second = truth
+    count = sum(first["start"] - 0.1 <= t < second["start"] - 0.1 for t in s["beats"])
+    assert abs(count - 64) <= 1
+
+
+def test_the_right_notes_are_found(head):
+    y, _ = head
+    [s] = notes.read(y)
+    # Saints in C: almost everything belongs to C major, plus the B flat and A flat it passes through.
+    share = np.mean([n[2] % 12 in (0, 2, 4, 5, 7, 8, 9, 10, 11) for n in s["notes"]])
+    assert len(s["notes"]) > 100 and share > 0.9
+
+
+def test_a_change_of_tempo_is_followed():
+    y = np.zeros(notes.SR * 80, "float32")
+    t, clicks = 0.5, []
+    while t < 79:
+        clicks.append(t)
+        i = int(t * notes.SR)
+        y[i:i + 400] += np.hanning(400) * np.sin(np.arange(400) * 0.4)
+        t += 60 / (100 if t < 40 else 150)
+    found = notes.beats(y, 0, 80)
+    assert takes.speed(found, 2, 28, None) == pytest.approx(100, abs=1.5)
+    assert takes.speed(found, 52, 78, None) == pytest.approx(150, abs=1.5)
 
 
 def test_silence_is_empty():
-    import numpy as np
-    regions, found = measure.measure(np.zeros(demo.SR * 5, "float32"))
-    assert found == [] and takes.merge(regions, [], None) is not None
+    assert notes.read(np.zeros(notes.SR * 5, "float32")) == []
+
+
+def test_a_sheet_row():
+    found = [(0.0, 2.0, 36), (0.5, 1.0, 64), (1.0, 2.0, 67)]
+    assert notes.sheet(found, [0, 0.5, 1, 1.5, 2]) == "1 0:00.0 bass C2 . . . notes C G E top - | E4 | G4 | -"
 
 
 def test_long_sessions_are_cut_in_silences():
@@ -74,46 +72,50 @@ def test_long_sessions_are_cut_in_silences():
 
 
 def block(**kw):
-    return dict(start=0, end=0, type="head", tune="Stella", maybe=[], sure=True, instrument="piano",
-                times_through=None, bpm=None, tags=[]) | kw
+    return dict(start=0, end=0, type="head", tune="Stella", maybe=[], sure=True, instrument="piano", key="Bb",
+                bpm=None, beats_in_bar=4, form=None, bars=None, chords=None, passes=[], tags=[]) | kw
 
 
-def test_merge_flags_a_different_count_and_fixes_double_speed():
-    passes = [dict(part=0, start=s, end=s + 30.0, complete=True, match=1, bpm=66.0) for s in (10.0, 40.0, 70.0)]
-    blocks = takes.merge([(10, 100)], passes, [block(start=11, end=98, times_through=4, bpm=130)])
-    assert (blocks[0]["start"], blocks[0]["end"]) == (10, 100)
-    assert blocks[0]["check"] == ["heard 4 times through, measured 3"]
-    assert [p["bpm"] for p in passes] == [132, 132, 132]
+def stretch(start, end, bpm):
+    return dict(start=start, end=end, notes=[], beats=list(np.arange(start, end, 60 / bpm)))
 
 
-HEARD = listen.Heard(blocks=[listen.Block(**block(start="0:02", end="0:15"))])
+def test_join_measures_each_pass():
+    passes = [dict(start=t, complete=t < 70) for t in (11.0, 40.0, 70.0)]
+    blocks, got = takes.join([stretch(10, 80, 64)], [block(start=11, end=79, bpm=128, bars=16, passes=passes)])
+    assert (blocks[0]["start"], blocks[0]["end"]) == (10, 80)
+    assert (blocks[0]["counted"], blocks[0]["partial"], blocks[0]["check"]) == (2, 1, [])
+    assert [p["bpm"] for p in got] == pytest.approx([128] * 3, abs=0.2)
+    assert [p["end"] for p in got] == [40, 70, 80]
 
 
-def test_listen_reads_times(tmp_path):
+def test_join_flags_half_a_form_counted_as_one():
+    passes = [dict(start=t, complete=True) for t in (10.0, 40.0)]
+    blocks, _ = takes.join([stretch(10, 70, 128)], [block(start=10, end=70, bpm=128, bars=32, passes=passes)])
+    assert blocks[0]["check"] == ["2 of the 2 times through are the wrong length for 32 bars"]
+
+
+HEARD = listen.Heard(blocks=[listen.Block(**block(start="0:02", end="0:15", passes=[dict(start="0:03", complete=True)]))])
+
+
+def test_later_clips_get_their_own_times(tmp_path, monkeypatch):
     import imageio_ffmpeg
     import soundfile
-    y, _ = demo.session()
-    soundfile.write(tmp_path / "a.wav", y[:demo.SR * 20], demo.SR)
-    out = listen.listen(tmp_path / "a.wav", [(2, 20)], 20, imageio_ffmpeg.get_ffmpeg_exe(), lambda prompt, mp3: HEARD)
-    assert (out[0]["start"], out[0]["end"]) == (2, 15)
+    monkeypatch.setattr(listen, "LONGEST", 20)
+    soundfile.write(tmp_path / "a.wav", np.random.default_rng(0).normal(0, 0.1, notes.SR * 30), notes.SR)
+    asked = []
+    out = listen.listen(tmp_path / "a.wav", [stretch(1, 14, 120), stretch(16, 30, 120)], 30, imageio_ffmpeg.get_ffmpeg_exe(),
+                        lambda prompt, mp3: asked.append(prompt) or HEARD)
+    assert [(b["start"], b["passes"][0]["start"]) for b in out] == [(2, 3), (17, 18)]
+    assert "Stella" not in asked[0] and "Stella" in asked[1]
+    assert "=== 0:01.0 to 0:15.0" in asked[1]
 
-
-# The requests' shape, against stand-ins for the APIs. Not a test of the models.
 
 def test_openai_request():
+    """The request's shape, against a stand-in for the API. Not a test of the model."""
     sent = {}
     client = SimpleNamespace(responses=SimpleNamespace(
         parse=lambda **kw: sent.update(kw) or SimpleNamespace(output_parsed=HEARD)))
     assert listen.ask_openai("hello", b"mp3", client) == HEARD
     assert sent["input"][0]["content"][1]["audio_url"].startswith("data:audio/mpeg;base64,")
     json.dumps(sent["input"])
-
-
-def test_gemini_request():
-    sent = {}
-    message = SimpleNamespace(message=SimpleNamespace(parsed=HEARD))
-    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
-        parse=lambda **kw: sent.update(kw) or SimpleNamespace(choices=[message]))))
-    assert listen.ask_gemini("hello", b"mp3", client) == HEARD
-    assert sent["messages"][0]["content"][0]["input_audio"]["format"] == "mp3"
-    json.dumps(sent["messages"])

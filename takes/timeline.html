@@ -30,6 +30,9 @@
   .check { font-size: 14px; }
   .pass { font: 13px system-ui, sans-serif; margin: 6px 6px 0 0; padding: 6px 10px; border: 1px solid var(--line);
     border-radius: 5px; background: none; color: inherit; cursor: pointer; }
+  details { margin-top: 8px; font-size: 14px; }
+  summary { cursor: pointer; color: var(--quiet); }
+  pre { margin: 6px 0 0; font: 13px/1.6 ui-monospace, monospace; white-space: pre-wrap; }
 </style>
 <h1></h1>
 <div class="bar">
@@ -41,7 +44,7 @@
 const R = /*RESULT*/null
 const $ = s => document.querySelector(s), audio = $('audio')
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
-const COLOR = { head: 'head', solo: 'solo', comping: 'comping', exercise: 'exercise', repeated: 'head' }
+const COLOR = { head: 'head', solo: 'solo', comping: 'comping', exercise: 'exercise' }
 const color = b => `var(--${(b && COLOR[b.type]) || 'other'})`
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }
 const play = t => { audio.currentTime = t; audio.play() }
@@ -69,7 +72,9 @@ R.blocks.forEach((b, i) => {
     const t = place('#passes', p, color(b), p.complete ? String(n) : '', `${clock(p.start)} pass ${name}`)
     if (!p.complete) t.classList.add('partial')
   })
-  li.append(row); $('ol').append(li)
+  li.append(row)
+  if (b.chords) { const d = el('details'); d.append(el('summary', '', 'Chords'), el('pre', '', b.chords)); li.append(d) }
+  $('ol').append(li)
 })
 audio.ontimeupdate = () => {
   const t = audio.currentTime
