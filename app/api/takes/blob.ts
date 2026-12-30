@@ -9,6 +9,8 @@ type Sql = NeonQueryFunction<false, false>;
  * looks at the last 31 days. TAKES_BLOB_LIMITS=off lifts it, for a paid plan.
  */
 const LIMITS = { kept: 0.9e9, sent: 9e9, simple: 9000, advanced: 1800 };
+/** What visitors may use of it between them, so they can't shut the owner out. */
+const VISITORS = 0.5;
 const OFF = process.env.TAKES_BLOB_LIMITS === 'off';
 /** Past any real use, but still a number Postgres can compare. */
 const limit = (of: keyof typeof LIMITS) => (OFF ? 1e15 : LIMITS[of]);
@@ -16,7 +18,9 @@ export const ROOM = OFF ? null : LIMITS.kept;
 
 export const BUSY = "This month's free file storage allowance is nearly used up, so this is paused to keep Vercel from locking the recordings. It frees up day by day.";
 
-interface Use { sent?: number; simple?: number; advanced?: number }
+export const VISITORS_BUSY = "That's all the listening visitors get this month. The timelines still work.";
+
+interface Use { sent?: number; simple?: number; advanced?: number; visitor?: boolean }
 
 const LOCK = (sql: Sql) => sql`SELECT pg_advisory_xact_lock(hashtext('takes_blob_use'))`;
 const under = (sql: Sql, { sent = 0, simple = 0, advanced = 0 }: Use) => sql`
@@ -27,11 +31,15 @@ const under = (sql: Sql, { sent = 0, simple = 0, advanced = 0 }: Use) => sql`
 
 /** Counts a call to the store before it's made. False means don't make it. */
 export async function book(sql: Sql, use: Use): Promise<boolean> {
-  const { sent = 0, simple = 0, advanced = 0 } = use;
+  const { sent = 0, simple = 0, advanced = 0, visitor = false } = use;
   const [, booked] = await sql.transaction([
     LOCK(sql),
-    sql`INSERT INTO takes_blob_use (sent, simple, advanced)
-      SELECT ${sent}::float8, ${simple}::int, ${advanced}::int WHERE ${under(sql, use)} RETURNING id`,
+    sql`INSERT INTO takes_blob_use (sent, simple, advanced, visitor)
+      SELECT ${sent}::float8, ${simple}::int, ${advanced}::int, ${visitor} WHERE ${under(sql, use)}
+        AND (NOT ${visitor}::boolean OR (SELECT coalesce(sum(sent), 0) + ${sent}::float8 <= ${limit('sent') * VISITORS}::float8
+            AND coalesce(sum(simple), 0) + ${simple}::float8 <= ${limit('simple') * VISITORS}::float8
+          FROM takes_blob_use WHERE visitor AND at > now() - interval '31 days'))
+      RETURNING id`,
   ]);
   return booked.length > 0;
 }

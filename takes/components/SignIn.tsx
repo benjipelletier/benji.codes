@@ -14,14 +14,7 @@ async function signOut() {
   window.location.reload();
 }
 
-export function SignIn({ wrongPerson }: { wrongPerson: boolean }) {
-  return (
-    <main className="tk-gate">
-      <h1>Takes</h1>
-      <p>{wrongPerson ? "These recordings are private, and this account isn't their owner." : 'These recordings are private. Sign in to see them.'}</p>
-      <button type="button" className="tk-button tk-dark" onClick={wrongPerson ? signOut : signIn}>
-        {wrongPerson ? 'Sign out' : 'Sign in with Google'}
-      </button>
-    </main>
-  );
-}
+/** For the owner to get in. Everyone else can look and listen without it. */
+export const SignInOut = ({ signedIn }: { signedIn: boolean }) => (
+  <button type="button" className="tk-button" onClick={signedIn ? signOut : signIn}>{signedIn ? 'Sign out' : 'Sign in'}</button>
+);

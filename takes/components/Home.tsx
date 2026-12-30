@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { describe, finish, resume, retry, start, useJobs, type Job } from '@takes/lib/jobs';
+import { finish, resume, retry, start, useJobs, type Job } from '@takes/lib/jobs';
 import { sessions, type Session } from '@takes/lib/process';
 import { keepFile, record, type Recording } from '@takes/lib/recorder';
 import { clock } from '@takes/lib/timeline';
+import { Analysis } from './Analysis';
 import { day, Icon, Strip } from './parts';
+import { SignInOut } from './SignIn';
 import { RecordingCard } from './RecordingCard';
 
 function Progress({ job }: { job: Job }) {
@@ -18,20 +20,16 @@ function Progress({ job }: { job: Job }) {
         <button type="button" className="tk-button" onClick={() => void retry(job)}>Try again</button>
       </div>
     );
-  return (
-    <div className="tk-working" role="status">
-      <span>{describe(job.step!)}</span>
-      <span className="tk-bar"><i className={job.step!.progress && job.step!.step !== 'listening' ? '' : 'waiting'} style={{ width: `${(job.step!.progress ?? 0) * 100}%` }} /></span>
-      {job.step!.step !== 'listening' && <span className="tk-quiet">Keep this page open</span>}
-    </div>
-  );
+  return <Analysis job={job} />;
 }
 
-function Card({ s, job }: { s: Session; job?: Job }) {
+const look = (job?: Job) => `tk-card tk-session${job?.step ? ' tk-stage' : ''}`;
+
+function Card({ s, job, isOwner }: { s: Session; job?: Job; isOwner: boolean }) {
   const tunes = [...new Set(s.blocks.map((b) => b.tune).filter(Boolean))];
   const done = s.clips.length > 0 && s.clips.every((c) => c.done);
   return (
-    <li className="tk-card tk-session">
+    <li className={look(job)}>
       <Link href={`/takes/${s.id}`} className="tk-open">
         <span className="tk-title">
           <strong>{s.name}</strong>
@@ -43,14 +41,14 @@ function Card({ s, job }: { s: Session; job?: Job }) {
       {job ? <Progress job={job} /> : !done && s.saved && (
         <div className="tk-trouble">
           <p>{s.clips.find((c) => c.error)?.error ?? "Saved, but not worked out yet."}</p>
-          <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>
+          {isOwner && <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>}
         </div>
       )}
     </li>
   );
 }
 
-export function Home() {
+export function Home({ isOwner, signedIn }: { isOwner: boolean; signedIn: boolean }) {
   const jobs = useJobs();
   const [list, setList] = useState<Session[] | null>(null);
   const [space, setSpace] = useState('');
@@ -64,18 +62,18 @@ export function Home() {
     setTrouble('');
   }, (e) => setTrouble(e.message)), []);
 
-  useEffect(() => void resume(), []);
+  useEffect(() => void (isOwner && resume()), [isOwner]);
   // Look again whenever something finishes a step.
   const stage = jobs.map((j) => `${j.id}${j.step?.step}`).join();
   useEffect(() => void load(), [load, stage]);
   // Leaving would lose the work, though not the recording.
-  const working = Boolean(recording) || jobs.some((j) => j.step && j.step.step !== 'listening');
+  const busy = Boolean(recording) || jobs.some((j) => j.step && j.step.step !== 'listening');
   useEffect(() => {
-    if (!working) return;
+    if (!busy) return;
     const stay = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', stay);
     return () => window.removeEventListener('beforeunload', stay);
-  }, [working]);
+  }, [busy]);
 
   const begin = async () => {
     setAsking(true);
@@ -102,35 +100,38 @@ export function Home() {
     }
   };
 
+  const working = (s: Session) => jobs.some((j) => j.id === s.id && j.step);
   const fresh = jobs.filter((j) => !list?.some((s) => s.id === j.id));
   return (
     <main>
       <header className="tk-top">
         <h1>Takes</h1>
-        {!recording && (
+        {!isOwner && <SignInOut signedIn={signedIn} />}
+        {isOwner && !recording && (
           <div className="tk-actions">
             <button type="button" className="tk-button" onClick={() => file.current?.click()}><Icon name="upload" size={18} />Upload</button>
             <button type="button" className="tk-button tk-dark" disabled={asking} onClick={begin}><Icon name="mic" size={18} />Record</button>
           </div>
         )}
-        <input ref={file} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav" multiple hidden onChange={(e) => { void choose(e.target.files); e.target.value = ''; }} />
+        {isOwner && <input ref={file} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav" multiple hidden onChange={(e) => { void choose(e.target.files); e.target.value = ''; }} />}
       </header>
       {trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}
       {recording && <RecordingCard recording={recording} />}
       <ul className="tk-list">
         {fresh.map((j) => (
-          <li key={j.id} className="tk-card tk-session">
+          <li key={j.id} className={look(j)}>
             <strong>{j.name}</strong>
             <span className="tk-quiet">{day(j.recordedAt)}</span>
             <Progress job={j} />
           </li>
         ))}
-        {list?.map((s) => <Card key={s.id} s={s} job={jobs.find((j) => j.id === s.id)} />)}
+        {/* Whatever's being worked on goes first. */}
+        {list?.toSorted((a, b) => Number(working(b)) - Number(working(a))).map((s) => <Card key={s.id} s={s} isOwner={isOwner} job={jobs.find((j) => j.id === s.id)} />)}
       </ul>
       {list?.length === 0 && !fresh.length && !recording && (
         <div className="tk-card tk-empty">
           <strong>Nothing here yet</strong>
-          <p>Put your phone by the piano, press Record and practise. You'll get back a timeline of what you played.</p>
+          <p>{isOwner ? "Put your phone by the piano, press Record and practise. You'll get back a timeline of what you played." : 'Practice sessions will show up here.'}</p>
         </div>
       )}
       {space && <p className="tk-quiet tk-space">{space}</p>}

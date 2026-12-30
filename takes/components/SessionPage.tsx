@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { describe, finish, useJobs } from '@takes/lib/jobs';
+import { finish, useJobs } from '@takes/lib/jobs';
 import { remove, rename, session, type Session } from '@takes/lib/process';
 import { clock } from '@takes/lib/timeline';
+import { Analysis } from './Analysis';
 import { day, Icon, KIND, nameOf, pieces, tempo, times } from './parts';
 
 /** Never narrower than this, so an hour's session scrolls instead of shrinking. */
@@ -22,7 +23,7 @@ function groups(s: Session) {
   return out;
 }
 
-export function SessionPage({ id }: { id: string }) {
+export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
   const job = useJobs().find((j) => j.id === id);
   const [s, setS] = useState<Session | null>(null);
   const [trouble, setTrouble] = useState('');
@@ -30,6 +31,9 @@ export function SessionPage({ id }: { id: string }) {
   const [playing, setPlaying] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const router = useRouter();
+  // Blocks rise into place when they've just been worked out, not on every visit.
+  const [watched, setWatched] = useState(false);
+  if (job?.step && !watched) setWatched(true);
   const audio = useRef<HTMLAudioElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -42,7 +46,13 @@ export function SessionPage({ id }: { id: string }) {
     if (!a) return;
     a.currentTime = t;
     setNow(t);
-    a.play().catch((e) => e.name !== 'AbortError' && setTrouble("Couldn't play the recording"));
+    a.play().catch(async (e) => {
+      if (e.name === 'AbortError') return;
+      // The player doesn't pass on why, so ask again for one byte.
+      const r = await fetch(`/api/takes/sessions/${id}/audio`, { headers: { range: 'bytes=0-0' } }).catch(() => null);
+      const { error } = r && !r.ok ? await r.json().catch(() => ({})) : {};
+      setTrouble(error ?? "Couldn't play the recording");
+    });
   };
   const toggle = () => (audio.current?.paused ? playFrom(audio.current.currentTime) : audio.current?.pause());
 
@@ -62,7 +72,7 @@ export function SessionPage({ id }: { id: string }) {
     <main>
       <Back />
       <section className="tk-card tk-player">
-        <input
+        {isOwner ? <input
           className="tk-name"
           aria-label="Name of this session"
           defaultValue={s.name}
@@ -73,19 +83,19 @@ export function SessionPage({ id }: { id: string }) {
             if (!name) e.target.value = s.name;
             else if (name !== s.name) rename(id, name).then(() => setS({ ...s, name }), (x) => setTrouble(x.message));
           }}
-        />
+        /> : <h1 className="tk-name">{s.name}</h1>}
         <p className="tk-quiet">{day(s.recordedAt)}{s.length ? `, ${clock(s.length)}` : ''}</p>
         {s.blocks.length > 0 && (
           <div className="tk-scroll" ref={scroller}>
             <div className="tk-time" style={{ width: `max(100%, ${Math.round(s.length! * PIXELS_A_SECOND)}px)` }}>
-              <div className="tk-blocks">
+              <div className={`tk-blocks${watched ? ' tk-rise' : ''}`}>
                 {s.blocks.flatMap((b) =>
                   pieces(b).map((p, i) => (
                     <button
                       key={`${b.start} ${p.start}`}
                       type="button"
                       className={`k-${b.type}${p.complete ? '' : ' part'}${now >= p.start && now < p.end ? ' on' : ''}`}
-                      style={{ left: at(p.start), width: `calc(${at(p.end - p.start)} - 2px)` }}
+                      style={{ left: at(p.start), width: `calc(${at(p.end - p.start)} - 2px)`, animationDelay: `${(p.start / s.length!) * 1.2}s` }}
                       aria-label={`Play ${nameOf(b)}, ${KIND[b.type]}${b.passes.length > 1 ? ` ${i + 1}` : ''}, from ${clock(p.start)}`}
                       onClick={() => playFrom(p.start)}
                     />
@@ -107,18 +117,18 @@ export function SessionPage({ id }: { id: string }) {
           <div className="tk-controls">
             <button type="button" className="tk-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} size={26} /></button>
             <span className="tk-now">{clock(now)}<span className="tk-quiet"> / {clock(s.length ?? 0)}</span></span>
-            <a className="tk-button tk-icon" href={`/api/takes/sessions/${id}/audio?original=1`} aria-label="Download the recording"><Icon name="download" /></a>
+            {isOwner && <a className="tk-button tk-icon" href={`/api/takes/sessions/${id}/audio?original=1`} aria-label="Download the recording"><Icon name="download" /></a>}
             <audio ref={audio} src={`/api/takes/sessions/${id}/audio`} preload="metadata" onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
           </div>
         )}
       </section>
       {trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}
       {job?.step ? (
-        <p className="tk-card" role="status">{describe(job.step)}</p>
+        <section className="tk-card tk-stage"><Analysis job={job} /></section>
       ) : !done && (
         <div className="tk-card tk-trouble">
           <p>{wrong ?? 'Saved, but not worked out yet.'}</p>
-          <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>
+          {isOwner && <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>}
         </div>
       )}
       {done && !s.blocks.length && <p className="tk-card">No playing was found in this recording.</p>}
@@ -158,7 +168,7 @@ export function SessionPage({ id }: { id: string }) {
           })}
         </ol>
       )}
-      {!job?.step && (
+      {isOwner && !job?.step && (
         <button
           type="button"
           className="tk-delete"
