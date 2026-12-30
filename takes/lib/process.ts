@@ -20,6 +20,8 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 
 export const sessions = () => api<{ sessions: Session[]; used: number; room: number | null }>('sessions');
 export const session = (id: string) => api<{ session: Session }>(`sessions/${id}`).then((d) => d.session);
+/** Every note found, for drawing. */
+export const notesOf = (id: string) => api<{ stretches: Stretch[] }>(`sessions/${id}?notes=1`).then((d) => d.stretches.flatMap((s) => s.notes));
 export const remove = (id: string) => api(`sessions/${id}`, 'DELETE');
 export const rename = (id: string, name: string) => api(`sessions/${id}`, 'PATCH', { name });
 
