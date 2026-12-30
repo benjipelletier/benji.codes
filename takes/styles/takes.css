@@ -114,6 +114,4 @@
 .tk-space { margin-top: 14px; text-align: center; font-size: 14px; }
 .takes .tk-delete { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 16px; border: 0; background: none; color: var(--solo-ink); font-size: 15px; font-weight: 600; }
 
-.tk-gate { min-height: 75vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
-.tk-gate p { max-width: 320px; color: var(--quiet); }
 @media (prefers-reduced-motion: reduce) { .takes *, .takes { animation: none !important; transition: none !important; } }

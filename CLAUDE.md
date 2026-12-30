@@ -135,7 +135,8 @@ on the landing page. All eight current projects are enabled.
   (Apache 2.0; its model and licence are in `public/takes/model/`) and makes mp3s with
   [lamejs](https://www.npmjs.com/package/@breezystack/lamejs) (LGPL-3.0, an npm
   dependency, unmodified). Its owner's recordings are sent to OpenAI to be described,
-  kept in a private Vercel Blob store, served only to the owner and never committed.
+  kept in a private Vercel Blob store and never committed. By the owner's choice anyone can
+  play them on the site; the original files are served only to the owner.
 
 ## 龙库 and 重复习 share a database
 

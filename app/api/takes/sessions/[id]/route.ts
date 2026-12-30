@@ -1,9 +1,9 @@
 import { del, head } from '@vercel/blob';
-import { ownerOnly, refuse } from '@takes/lib/session';
+import { anyone, ownerOnly, refuse } from '@takes/lib/session';
 import type { Note, Stretch } from '@takes/lib/types';
 import { book, BUSY } from '../../blob';
 import { db, isId } from '../../db';
-import { summary } from '../../read';
+import { forVisitors, summary } from '../../read';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,11 +17,11 @@ async function row(id: string) {
   return found;
 }
 
-export const GET = ownerOnly<Context>(async (_, { params }) => {
+export const GET = anyone<Context>(async (_, { params }, isOwner) => {
   const { id } = await params;
   const found = isId(id) && (await row(id));
-  if (!found) return refuse(404, 'No such recording');
-  return Response.json({ session: summary(found) });
+  if (!found || !(isOwner || found.original)) return refuse(404, 'No such recording');
+  return Response.json({ session: isOwner ? summary(found) : forVisitors(summary(found)) });
 });
 
 const time = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t) && t >= 0 && t < 86_400;

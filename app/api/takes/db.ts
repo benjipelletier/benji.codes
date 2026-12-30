@@ -57,6 +57,8 @@ const DDL = [
     simple      INT NOT NULL,
     advanced    INT NOT NULL
   )`,
+  // Visitors have a smaller share of the allowance than the whole.
+  `ALTER TABLE takes_blob_use ADD COLUMN IF NOT EXISTS visitor BOOLEAN NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS idx_takes_blob_use_at ON takes_blob_use(at)`,
 ];
 
@@ -66,7 +68,7 @@ let ready: Promise<void> | null = null;
 export async function db() {
   const sql = getDb();
   ready ??= (async () => {
-    const [{ made }] = await sql`SELECT to_regclass('public.takes_blob_use') IS NOT NULL AS made`;
+    const [{ made }] = await sql`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'takes_blob_use' AND column_name = 'visitor') AS made`;
     if (!made) await sql.transaction(DDL.map((s) => sql.query(s)));
   })().catch((e) => {
     ready = null;

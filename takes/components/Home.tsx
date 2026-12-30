@@ -7,6 +7,7 @@ import { sessions, type Session } from '@takes/lib/process';
 import { keepFile, record, type Recording } from '@takes/lib/recorder';
 import { clock } from '@takes/lib/timeline';
 import { day, Icon, Strip } from './parts';
+import { SignInOut } from './SignIn';
 import { RecordingCard } from './RecordingCard';
 
 function Progress({ job }: { job: Job }) {
@@ -27,7 +28,7 @@ function Progress({ job }: { job: Job }) {
   );
 }
 
-function Card({ s, job }: { s: Session; job?: Job }) {
+function Card({ s, job, isOwner }: { s: Session; job?: Job; isOwner: boolean }) {
   const tunes = [...new Set(s.blocks.map((b) => b.tune).filter(Boolean))];
   const done = s.clips.length > 0 && s.clips.every((c) => c.done);
   return (
@@ -43,14 +44,14 @@ function Card({ s, job }: { s: Session; job?: Job }) {
       {job ? <Progress job={job} /> : !done && s.saved && (
         <div className="tk-trouble">
           <p>{s.clips.find((c) => c.error)?.error ?? "Saved, but not worked out yet."}</p>
-          <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>
+          {isOwner && <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>}
         </div>
       )}
     </li>
   );
 }
 
-export function Home() {
+export function Home({ isOwner, signedIn }: { isOwner: boolean; signedIn: boolean }) {
   const jobs = useJobs();
   const [list, setList] = useState<Session[] | null>(null);
   const [space, setSpace] = useState('');
@@ -64,7 +65,7 @@ export function Home() {
     setTrouble('');
   }, (e) => setTrouble(e.message)), []);
 
-  useEffect(() => void resume(), []);
+  useEffect(() => void (isOwner && resume()), [isOwner]);
   // Look again whenever something finishes a step.
   const stage = jobs.map((j) => `${j.id}${j.step?.step}`).join();
   useEffect(() => void load(), [load, stage]);
@@ -107,13 +108,14 @@ export function Home() {
     <main>
       <header className="tk-top">
         <h1>Takes</h1>
-        {!recording && (
+        {!isOwner && <SignInOut signedIn={signedIn} />}
+        {isOwner && !recording && (
           <div className="tk-actions">
             <button type="button" className="tk-button" onClick={() => file.current?.click()}><Icon name="upload" size={18} />Upload</button>
             <button type="button" className="tk-button tk-dark" disabled={asking} onClick={begin}><Icon name="mic" size={18} />Record</button>
           </div>
         )}
-        <input ref={file} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav" multiple hidden onChange={(e) => { void choose(e.target.files); e.target.value = ''; }} />
+        {isOwner && <input ref={file} type="file" accept="audio/*,video/*,.m4a,.mp3,.wav" multiple hidden onChange={(e) => { void choose(e.target.files); e.target.value = ''; }} />}
       </header>
       {trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}
       {recording && <RecordingCard recording={recording} />}
@@ -125,12 +127,12 @@ export function Home() {
             <Progress job={j} />
           </li>
         ))}
-        {list?.map((s) => <Card key={s.id} s={s} job={jobs.find((j) => j.id === s.id)} />)}
+        {list?.map((s) => <Card key={s.id} s={s} isOwner={isOwner} job={jobs.find((j) => j.id === s.id)} />)}
       </ul>
       {list?.length === 0 && !fresh.length && !recording && (
         <div className="tk-card tk-empty">
           <strong>Nothing here yet</strong>
-          <p>Put your phone by the piano, press Record and practise. You'll get back a timeline of what you played.</p>
+          <p>{isOwner ? "Put your phone by the piano, press Record and practise. You'll get back a timeline of what you played." : 'Practice sessions will show up here.'}</p>
         </div>
       )}
       {space && <p className="tk-quiet tk-space">{space}</p>}

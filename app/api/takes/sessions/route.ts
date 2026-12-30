@@ -1,15 +1,16 @@
-import { ownerOnly, refuse } from '@takes/lib/session';
+import { anyone, ownerOnly, refuse } from '@takes/lib/session';
 import { ROOM, used } from '../blob';
 import { db, isId } from '../db';
-import { summary } from '../read';
+import { forVisitors, summary } from '../read';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = ownerOnly(async () => {
+export const GET = anyone(async (_, __, isOwner) => {
   const sql = await db();
   const rows = await sql`
     SELECT s.*, (SELECT jsonb_agg(l ORDER BY l.id) FROM takes_listens l WHERE l.session_id = s.id) AS listens
     FROM takes_sessions s ORDER BY recorded_at DESC`;
+  if (!isOwner) return Response.json({ sessions: rows.map(summary).filter((s) => s.saved).map(forVisitors), used: 0, room: null });
   return Response.json({ sessions: rows.map(summary), used: await used(sql), room: ROOM });
 });
 

@@ -7,6 +7,9 @@ interface Listen { id: number; clip: number; started_at: string; finished_at: st
 /** Longer than a route may run: past this, a listen that never finished has died. */
 export const GIVEN_UP = 6 * 60_000;
 
+/** The same without what's only the owner's business: why something failed. */
+export const forVisitors = (s: Session): Session => ({ ...s, clips: s.clips.map((c) => (c.done ? c : { done: false })) });
+
 /** Postgres rows are loosely typed; these are takes_sessions rows with their listens. */
 export function summary(row: Record<string, any>) {
   const stretches = (row.stretches ?? null) as Stretch[] | null;

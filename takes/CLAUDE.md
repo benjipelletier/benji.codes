@@ -5,7 +5,8 @@ how many times through, tempo, and head, solo, comping or exercise. Tap a block 
 The owner wants blocks on a **horizontal timeline**, not notes: one block for each time
 through, colour for the kind of playing. Phone first.
 
-Private: `TAKES_OWNER_EMAIL`, else `JAZZ_OWNER_EMAIL`. Everyone else sees only a sign-in page.
+Anyone can look at the sessions and play them. Only the owner (`TAKES_OWNER_EMAIL`, else
+`JAZZ_OWNER_EMAIL`) can record, upload, rename, delete, download originals or spend money.
 
 ## How a recording is worked out
 
@@ -31,7 +32,8 @@ same beats as `notes.py` and `prompt.ts` holds the same prompt; change both toge
 
 Only the listen route costs anything, about $1.40 an hour of sound. Keep it that way, and:
 
-- Every route goes through `ownerOnly` (`lib/session.ts`): the verified owner, from this site.
+- Every route that changes or costs anything goes through `ownerOnly` (`lib/session.ts`): the
+  verified owner, from this site. Only the three that read go through `anyone`.
 - Time is booked in `takes_listens` before the call, under a lock, against
   `TAKES_DAILY_MINUTES` in any 24 hours and `TAKES_MONTHLY_MINUTES` in any 31 days (about $5). The length is measured from the mp3 on the server,
   never taken from the request.
@@ -46,7 +48,8 @@ Going over any of Vercel's free limits (1 GB kept; 10 GB sent, 10,000 simple and
 advanced operations a month) shuts the store for 30 days. `app/api/takes/blob.ts` counts
 every use before it happens and stops at 90%. So: no call to `@vercel/blob` without `book` or
 `reserve` first. The limits belong to the whole Vercel account, and it can't see use by
-anything else there. Players get 4 MB at a time, so skipping about doesn't use up downloads.
+anything else there. Visitors
+share half the allowance, so they can't lock the owner out. Players get 4 MB at a time, so skipping about doesn't use up downloads.
 
 ## Environment
 

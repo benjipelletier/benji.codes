@@ -30,11 +30,20 @@ export async function getViewer() {
 
 type Handler<C> = (request: Request, context: C) => Promise<Response>;
 
-/** Wraps every Takes route: the owner's own pages may call it, and nobody else. */
+function elsewhere(request: Request) {
+  const site = request.headers.get('sec-fetch-site');
+  return Boolean(site && site !== 'same-origin' && !(site === 'none' && request.method === 'GET'));
+}
+
+/** Wraps a route anyone may read. It's told who's asking, to leave out what isn't theirs to see. */
+export function anyone<C>(handler: (request: Request, context: C, isOwner: boolean) => Promise<Response>): Handler<C> {
+  return async (request, context) => (elsewhere(request) ? refuse(403, 'Wrong site') : handler(request, context, (await getViewer()).isOwner));
+}
+
+/** Wraps every route that changes or costs anything: the owner's own pages may call it, and nobody else. */
 export function ownerOnly<C>(handler: Handler<C>): Handler<C> {
   return async (request, context) => {
-    const site = request.headers.get('sec-fetch-site');
-    if (site && site !== 'same-origin' && !(site === 'none' && request.method === 'GET')) return refuse(403, 'Wrong site');
+    if (elsewhere(request)) return refuse(403, 'Wrong site');
     const { isOwner } = await getViewer();
     if (!isOwner) return refuse(401, 'Not signed in as the owner');
     return handler(request, context);
