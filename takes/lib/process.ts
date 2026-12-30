@@ -16,14 +16,16 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
   return data;
 }
 
-export const sessions = () => api<{ sessions: Session[] }>('sessions').then((d) => d.sessions);
+export const sessions = () => api<{ sessions: Session[]; used: number; room: number | null }>('sessions');
 export const session = (id: string) => api<{ session: Session }>(`sessions/${id}`).then((d) => d.session);
+export const remove = (id: string) => api(`sessions/${id}`, 'DELETE');
 export const rename = (id: string, name: string) => api(`sessions/${id}`, 'PATCH', { name });
 
 const ENDING: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
 
 async function send(id: string, kind: 'original' | 'audio', sound: Blob, tell: (progress: number) => void) {
   const path = `takes/${id}/${kind}.${ENDING[sound.type] ?? 'bin'}`;
+  await api(`sessions/${id}/room`, 'POST', { path, size: sound.size });
   await uploadPresigned(path, sound, {
     access: 'private',
     handleUploadUrl: '/api/takes/upload',

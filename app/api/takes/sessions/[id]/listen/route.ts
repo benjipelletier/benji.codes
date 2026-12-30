@@ -6,6 +6,7 @@ import { written } from '@takes/lib/notes';
 import { ANSWER, PROMPT } from '@takes/lib/prompt';
 import { clips } from '@takes/lib/timeline';
 import type { Heard, Stretch } from '@takes/lib/types';
+import { book, BUSY } from '../../../blob';
 import { db, isId } from '../../../db';
 import { GIVEN_UP } from '../../../read';
 
@@ -15,6 +16,8 @@ export const maxDuration = 300;
 const MODEL = process.env.TAKES_MODEL || 'gpt-6.3-astra';
 /** Minutes of sound the model may be sent in any 24 hours, whoever asks: about $1.40 for each 60. */
 const DAILY = Number(process.env.TAKES_DAILY_MINUTES || 120) * 60;
+/** And in any 31 days: about $5. */
+const MONTHLY = Number(process.env.TAKES_MONTHLY_MINUTES || 210) * 60;
 
 const seconds = (clock: string) => clock.trim().split(':').reduce((t, part) => t * 60 + Number(part), 0);
 
@@ -45,6 +48,15 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
   const stretches = row.stretches as Stretch[];
   const part = Number.isInteger(clip) ? clips(stretches, row.length)[clip] : undefined;
   if (!part) return refuse(400, 'No such clip');
+  const already = async () => {
+    const [same] = await sql`SELECT heard IS NOT NULL AS done FROM takes_listens WHERE session_id = ${id} AND clip = ${clip}
+      AND (heard IS NOT NULL OR (finished_at IS NULL AND started_at > now() - ${GIVEN_UP / 1000}::float8 * interval '1 second')) LIMIT 1`;
+    return same && Response.json({ done: same.done }); // already heard, or being heard now
+  };
+  const early = await already(); // before fetching the file, as a waiting page asks again and again
+  if (early) return early;
+  const [{ size }] = await sql`SELECT coalesce(max(size), 0)::float8 AS size FROM takes_files WHERE session_id = ${id} AND kind = 'audio'`;
+  if (!(await book(sql, { simple: 1, sent: size }))) return refuse(429, BUSY);
   const file = await get(row.audio, { access: 'private' });
   if (file?.statusCode !== 200) return refuse(404, 'The file is missing');
   const sound = cut(new Uint8Array(await new Response(file.stream).arrayBuffer()), ...part);
@@ -56,14 +68,16 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
     sql`INSERT INTO takes_listens (session_id, clip, seconds)
       SELECT ${id}::uuid, ${clip}::int, ${sound.seconds}::float8
       WHERE (SELECT coalesce(sum(seconds), 0) FROM takes_listens WHERE started_at > now() - interval '24 hours') + ${sound.seconds}::float8 <= ${DAILY}::float8
+        AND (SELECT coalesce(sum(seconds), 0) FROM takes_listens WHERE started_at > now() - interval '31 days') + ${sound.seconds}::float8 <= ${MONTHLY}::float8
         AND NOT EXISTS (SELECT 1 FROM takes_listens WHERE session_id = ${id}::uuid AND clip = ${clip}::int
           AND (heard IS NOT NULL OR (finished_at IS NULL AND started_at > now() - ${GIVEN_UP / 1000}::float8 * interval '1 second')))
       RETURNING id`,
   ]);
   if (!booked.length) {
-    const [same] = await sql`SELECT heard IS NOT NULL AS done FROM takes_listens WHERE session_id = ${id} AND clip = ${clip}
-      AND (heard IS NOT NULL OR (finished_at IS NULL AND started_at > now() - ${GIVEN_UP / 1000}::float8 * interval '1 second')) LIMIT 1`;
-    if (same) return Response.json({ done: same.done }); // already heard, or being heard now
+    const late = await already();
+    if (late) return late;
+    const [{ month }] = await sql`SELECT coalesce(sum(seconds), 0)::float8 AS month FROM takes_listens WHERE started_at > now() - interval '31 days'`;
+    if (month + sound.seconds > MONTHLY) return refuse(429, `That would go over the limit of ${MONTHLY / 60} minutes a month. The recording is saved, and can be worked out later.`);
     return refuse(429, `That would go over the limit of ${DAILY / 60} minutes a day. The recording is saved; try again tomorrow.`);
   }
   const listen = booked[0].id;

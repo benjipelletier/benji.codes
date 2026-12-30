@@ -33,15 +33,26 @@ Only the listen route costs anything, about $1.40 an hour of sound. Keep it that
 
 - Every route goes through `ownerOnly` (`lib/session.ts`): the verified owner, from this site.
 - Time is booked in `takes_listens` before the call, under a lock, against
-  `TAKES_DAILY_MINUTES` in any 24 hours. The length is measured from the mp3 on the server,
+  `TAKES_DAILY_MINUTES` in any 24 hours and `TAKES_MONTHLY_MINUTES` in any 31 days (about $5). The length is measured from the mp3 on the server,
   never taken from the request.
 - A clip that has been heard, or is being heard, is never sent again.
+- **Testing costs money too.** Never call a paid model, from the site or `listen.py`, without
+  first telling the owner the price and getting a yes for that run. Test with stand-ins.
 - No retries, and a cap on the length of the answer.
+
+## Staying inside Blob's free plan
+
+Going over any of Vercel's free limits (1 GB kept; 10 GB sent, 10,000 simple and 2,000
+advanced operations a month) shuts the store for 30 days. `app/api/takes/blob.ts` counts
+every use before it happens and stops at 90%. So: no call to `@vercel/blob` without `book` or
+`reserve` first. The limits belong to the whole Vercel account, and it can't see use by
+anything else there. Players get 4 MB at a time, so skipping about doesn't use up downloads.
 
 ## Environment
 
 - `TAKES_OPENAI_API_KEY`: used only on the server.
 - A **private** Vercel Blob store connected to the project (it sets its own variables).
 - `TAKES_DATABASE_URL`, else `JAZZ_DATABASE_URL`. Tables are made on first use (`app/api/takes/db.ts`).
-- Optional: `TAKES_DAILY_MINUTES` (120), `TAKES_MODEL`, `TAKES_OWNER_EMAIL`.
+- `TAKES_BLOB_LIMITS=off` lifts the limits above, for a paid Vercel plan.
+- Optional: `TAKES_DAILY_MINUTES` (120), `TAKES_MONTHLY_MINUTES` (210), `TAKES_MODEL`, `TAKES_OWNER_EMAIL`.
 - In `next dev` only, a `takes_dev_user` cookie holding an email signs you in as them.

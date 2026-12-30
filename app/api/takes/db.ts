@@ -26,10 +26,11 @@ const DDL = [
     stretches   JSONB
   )`,
   // Every time the model was asked, which is what costs money: the daily limit counts these.
-  // seconds is 0 when OpenAI refused, as that isn't billed.
+  // seconds is 0 when OpenAI refused, as that isn't billed. Rows outlive a deleted session,
+  // so deleting one doesn't hand its minutes back.
   `CREATE TABLE IF NOT EXISTS takes_listens (
     id          BIGSERIAL PRIMARY KEY,
-    session_id  UUID NOT NULL REFERENCES takes_sessions(id) ON DELETE CASCADE,
+    session_id  UUID NOT NULL,
     clip        INT NOT NULL,
     seconds     DOUBLE PRECISION NOT NULL,
     started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -39,6 +40,24 @@ const DDL = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_takes_listens_session ON takes_listens(session_id, clip, id)`,
   `CREATE INDEX IF NOT EXISTS idx_takes_listens_started ON takes_listens(started_at)`,
+  `ALTER TABLE takes_listens DROP CONSTRAINT IF EXISTS takes_listens_session_id_fkey`,
+  // What's in the Blob store, in bytes, booked before it's sent; and every use of the store
+  // (blob.ts), counted against the free plan's limits.
+  `CREATE TABLE IF NOT EXISTS takes_files (
+    session_id  UUID NOT NULL,
+    kind        TEXT NOT NULL,
+    path        TEXT NOT NULL,
+    size        DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (session_id, kind)
+  )`,
+  `CREATE TABLE IF NOT EXISTS takes_blob_use (
+    id          BIGSERIAL PRIMARY KEY,
+    at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    sent        DOUBLE PRECISION NOT NULL,
+    simple      INT NOT NULL,
+    advanced    INT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_takes_blob_use_at ON takes_blob_use(at)`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -47,7 +66,7 @@ let ready: Promise<void> | null = null;
 export async function db() {
   const sql = getDb();
   ready ??= (async () => {
-    const [{ made }] = await sql`SELECT to_regclass('public.takes_listens') IS NOT NULL AS made`;
+    const [{ made }] = await sql`SELECT to_regclass('public.takes_blob_use') IS NOT NULL AS made`;
     if (!made) await sql.transaction(DDL.map((s) => sql.query(s)));
   })().catch((e) => {
     ready = null;

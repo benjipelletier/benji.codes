@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { describe, finish, useJobs } from '@takes/lib/jobs';
-import { rename, session, type Session } from '@takes/lib/process';
+import { remove, rename, session, type Session } from '@takes/lib/process';
 import { clock } from '@takes/lib/timeline';
 import { day, Icon, KIND, nameOf, pieces, tempo, times } from './parts';
 
@@ -28,6 +29,7 @@ export function SessionPage({ id }: { id: string }) {
   const [now, setNow] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const router = useRouter();
   const audio = useRef<HTMLAudioElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -155,6 +157,17 @@ export function SessionPage({ id }: { id: string }) {
             );
           })}
         </ol>
+      )}
+      {!job?.step && (
+        <button
+          type="button"
+          className="tk-delete"
+          onClick={() => {
+            if (window.confirm(`Delete "${s.name}" and its recording? This can't be undone.`)) remove(id).then(() => router.push('/takes'), (e) => setTrouble(e.message));
+          }}
+        >
+          Delete session
+        </button>
       )}
     </main>
   );

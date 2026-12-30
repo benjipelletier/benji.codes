@@ -10,7 +10,9 @@ export const POST = ownerOnly(async (request) => {
   const [, id, kind] = /^takes\/([^/]+)\/(original|audio)\.[a-z0-9]{1,5}$/.exec(body.payload?.pathname ?? '') ?? [];
   if (!isId(id)) return refuse(400, 'Bad file');
   const sql = await db();
-  if (!(await sql`SELECT 1 FROM takes_sessions WHERE id = ${id}`).length) return refuse(404, 'No such recording');
+  // Only a file that room was kept for, and no bigger.
+  const [file] = await sql`SELECT size FROM takes_files WHERE session_id = ${id} AND kind = ${kind} AND path = ${body.payload.pathname}`;
+  if (!file) return refuse(409, 'No room was kept for this file');
   const answer = await handleUploadPresigned({
     request,
     body,
@@ -19,7 +21,7 @@ export const POST = ownerOnly(async (request) => {
     getSignedToken: async (pathname) => {
       const limits = {
         allowedContentTypes: ['audio/*', 'video/*'],
-        maximumSizeInBytes: kind === 'audio' ? 200e6 : 2e9,
+        maximumSizeInBytes: file.size,
         validUntil: Date.now() + 60 * 60_000,
       };
       return {

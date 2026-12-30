@@ -1,4 +1,5 @@
 import { ownerOnly, refuse } from '@takes/lib/session';
+import { ROOM, used } from '../blob';
 import { db, isId } from '../db';
 import { summary } from '../read';
 
@@ -9,7 +10,7 @@ export const GET = ownerOnly(async () => {
   const rows = await sql`
     SELECT s.*, (SELECT jsonb_agg(l ORDER BY l.id) FROM takes_listens l WHERE l.session_id = s.id) AS listens
     FROM takes_sessions s ORDER BY recorded_at DESC`;
-  return Response.json({ sessions: rows.map(summary) });
+  return Response.json({ sessions: rows.map(summary), used: await used(sql), room: ROOM });
 });
 
 /** Makes room for a recording. The device picks the id, so sending it twice makes one. */

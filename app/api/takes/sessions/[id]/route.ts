@@ -1,6 +1,7 @@
-import { head } from '@vercel/blob';
+import { del, head } from '@vercel/blob';
 import { ownerOnly, refuse } from '@takes/lib/session';
 import type { Note, Stretch } from '@takes/lib/types';
+import { book, BUSY } from '../../blob';
 import { db, isId } from '../../db';
 import { summary } from '../../read';
 
@@ -37,6 +38,7 @@ export const PATCH = ownerOnly<Context>(async (request, { params }) => {
     const path = body[kind];
     if (path === undefined) continue;
     if (typeof path !== 'string' || !path.startsWith(`takes/${id}/${kind}.`)) return refuse(400, 'Bad file');
+    if (!(await book(sql, { simple: 1 }))) return refuse(429, BUSY);
     try {
       await head(path); // don't take the device's word that it's there
     } catch {
@@ -51,4 +53,22 @@ export const PATCH = ownerOnly<Context>(async (request, { params }) => {
   }
   if (typeof body.name === 'string' && body.name.trim()) await sql`UPDATE takes_sessions SET name = ${body.name.trim().slice(0, 200)} WHERE id = ${id}`;
   return Response.json({ session: summary((await row(id))!) });
+});
+
+/** Removes a session and its files for good. */
+export const DELETE = ownerOnly<Context>(async (_, { params }) => {
+  const { id } = await params;
+  if (!isId(id)) return refuse(404, 'No such recording');
+  const sql = await db();
+  const files = await sql`SELECT path FROM takes_files WHERE session_id = ${id}`;
+  if (files.length) {
+    if (!(await book(sql, { advanced: files.length }))) return refuse(429, BUSY);
+    await del(files.map((f) => f.path));
+  }
+  await sql.transaction([
+    sql`DELETE FROM takes_files WHERE session_id = ${id}`,
+    sql`UPDATE takes_listens SET heard = NULL WHERE session_id = ${id}`,
+    sql`DELETE FROM takes_sessions WHERE id = ${id}`,
+  ]);
+  return Response.json({ ok: true });
 });

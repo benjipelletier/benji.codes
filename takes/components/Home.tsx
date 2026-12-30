@@ -53,11 +53,16 @@ function Card({ s, job }: { s: Session; job?: Job }) {
 export function Home() {
   const jobs = useJobs();
   const [list, setList] = useState<Session[] | null>(null);
+  const [space, setSpace] = useState('');
   const [trouble, setTrouble] = useState('');
   const [recording, setRecording] = useState<Recording | null>(null);
   const [asking, setAsking] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const load = useCallback(() => sessions().then((s) => { setList(s); setTrouble(''); }, (e) => setTrouble(e.message)), []);
+  const load = useCallback(() => sessions().then((d) => {
+    setList(d.sessions);
+    setSpace(d.room ? `${Math.round(d.used / 1e6)} of ${Math.round(d.room / 1e6)} MB used` : '');
+    setTrouble('');
+  }, (e) => setTrouble(e.message)), []);
 
   useEffect(() => void resume(), []);
   // Look again whenever something finishes a step.
@@ -128,6 +133,7 @@ export function Home() {
           <p>Put your phone by the piano, press Record and practise. You'll get back a timeline of what you played.</p>
         </div>
       )}
+      {space && <p className="tk-quiet tk-space">{space}</p>}
     </main>
   );
 }
