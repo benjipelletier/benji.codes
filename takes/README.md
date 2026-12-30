@@ -14,15 +14,14 @@ You need [uv](https://docs.astral.sh/uv/); it fetches everything else the first 
 cd takes
 uv run takes.py --demo                    # a made-up session, to see what you get
 uv run takes.py session.m4a --no-listen   # measure only: free, nothing leaves your computer
-OPENAI_API_KEY=... uv run takes.py session.m4a
+GEMINI_API_KEY=... uv run takes.py session.m4a
 ```
 
 Any audio or video file works. The result goes in `session.takes/` beside the recording:
 open `timeline.html` in a browser. `result.json` holds the same thing as data.
 
-With a key, the recording is sent to OpenAI (`gpt-6.3-astra`, or set `TAKES_MODEL`), in
-clips of up to 18 minutes because the API takes at most 20. It asks OpenAI not to store
-the response.
+With a key, the recording is sent to Google (`gemini-4-argon`) in clips of up to 18
+minutes. To use OpenAI instead, set `TAKES_MODEL=gpt-6.3-astra` and `OPENAI_API_KEY`.
 
 ## How it works
 
@@ -36,8 +35,8 @@ the response.
 
 ## What to expect
 
-- **The listening step has never been run against the real model.** Its request is built
-  from OpenAI's published SDK and tested against a stand-in.
+- **The listening step has never been run against the real model.** Its requests are
+  built with Google's and OpenAI's own SDKs and tested against stand-ins.
 - **Measuring has only been tried on generated piano**, which is far cleaner than a phone
   in a room. Of 24 made-up sessions, 21 had every time through counted right.
 - A tune played once has nothing to count, so measuring alone shows it as "Played once,
@@ -49,5 +48,5 @@ the response.
 ## Tests
 
 ```bash
-uv run --with pytest --with librosa --with openai --with imageio-ffmpeg --with soundfile pytest
+uv run --with pytest --with librosa --with google-genai --with openai --with imageio-ffmpeg --with soundfile pytest
 ```

@@ -11,8 +11,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MODEL = os.environ.get("TAKES_MODEL", "gpt-6.3-astra")
-LONGEST = 18 * 60  # the API takes up to 20 minutes of audio at once
+MODEL = os.environ.get("TAKES_MODEL", "gemini-4-argon")  # or gpt-6.3-astra
+KEY = "GEMINI_API_KEY" if MODEL.startswith("gemini") else "OPENAI_API_KEY"
+LONGEST = 18 * 60  # OpenAI takes up to 20 minutes of audio at once; Gemini takes more
 
 TYPES = ("head", "solo", "comping", "exercise", "talking", "other")
 
@@ -76,11 +77,37 @@ def clips(regions, length):
     return out + [(start, length)]
 
 
-def listen(audio: Path, regions, length, ffmpeg, client=None):
+def ask_gemini(prompt, mp3, client=None):
+    from google import genai
+    from google.genai import types
+    client = client or genai.Client(api_key=os.environ[KEY])
+    response = client.models.generate_content(
+        model=MODEL,
+        contents=[types.Part.from_bytes(data=mp3, mime_type="audio/mp3"), prompt],
+        config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=Heard),
+    )
+    return response.parsed
+
+
+def ask_openai(prompt, mp3, client=None):
+    from openai import OpenAI
+    client = client or OpenAI()
+    data = base64.b64encode(mp3).decode()
+    response = client.responses.parse(
+        model=MODEL,
+        input=[{"role": "user", "content": [
+            {"type": "input_text", "text": prompt},
+            {"type": "input_audio", "audio_url": f"data:audio/mpeg;base64,{data}", "format": {"type": "audio/mpeg"}},
+        ]}],
+        text_format=Heard,
+        store=False,
+    )
+    return response.output_parsed
+
+
+def listen(audio: Path, regions, length, ffmpeg, ask=None):
     """What the model heard, as a list of dicts with times from the start of the session."""
-    if client is None:
-        from openai import OpenAI
-        client = OpenAI()
+    ask = ask or (ask_gemini if MODEL.startswith("gemini") else ask_openai)
     out = []
     parts = clips(regions, length)
     for n, (start, end) in enumerate(parts):
@@ -88,23 +115,15 @@ def listen(audio: Path, regions, length, ffmpeg, client=None):
             clip = Path(tmp) / "clip.mp3"
             subprocess.run([ffmpeg, "-v", "error", "-ss", str(start), "-t", str(end - start), "-i", str(audio),
                             "-ac", "1", "-b:a", "64k", str(clip)], check=True)
-            data = base64.b64encode(clip.read_bytes()).decode()
+            mp3 = clip.read_bytes()
         prompt = PROMPT
         known = sorted({b["tune"] for b in out if b["tune"]})
         if known:
             prompt += "\n\nTunes heard earlier in this session: " + ", ".join(known) + "."
-        response = client.responses.parse(
-            model=MODEL,
-            input=[{"role": "user", "content": [
-                {"type": "input_text", "text": prompt},
-                {"type": "input_audio", "audio_url": f"data:audio/mpeg;base64,{data}", "format": {"type": "audio/mpeg"}},
-            ]}],
-            text_format=Heard,
-            store=False,
-        )
-        if response.output_parsed is None:
-            raise RuntimeError(f"{MODEL} gave no usable answer for clip {n + 1} of {len(parts)}: {response.output_text[:300]}")
-        for b in response.output_parsed.blocks:
+        heard = ask(prompt, mp3)
+        if heard is None:
+            raise RuntimeError(f"{MODEL} gave no usable answer for clip {n + 1} of {len(parts)}")
+        for b in heard.blocks:
             a, z = start + seconds(b.start), min(start + seconds(b.end), end)
             if z > a:
                 out.append({**b.model_dump(), "start": a, "end": z})

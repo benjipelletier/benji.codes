@@ -1,10 +1,10 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["librosa>=1.0", "numpy", "numba", "openai>=3.76", "pydantic>=2", "imageio-ffmpeg", "soundfile"]
+# dependencies = ["librosa>=1.0", "numpy", "numba", "google-genai>=3.12", "openai>=3.76", "pydantic>=2", "imageio-ffmpeg", "soundfile"]
 # ///
 """Takes: turns a recording of a practice session into a timeline of what was practised.
 
-    uv run takes.py session.m4a              measure and listen (needs OPENAI_API_KEY)
+    uv run takes.py session.m4a              measure and listen (needs GEMINI_API_KEY)
     uv run takes.py session.m4a --no-listen  measure only: free, and nothing leaves this computer
     uv run takes.py --demo                   a made-up session, measured only
 """
@@ -125,8 +125,10 @@ def main():
     if args.recording and not args.recording.is_file():
         sys.exit(f"No such file: {args.recording}")
     hear = not (args.no_listen or args.demo)
-    if hear and not os.environ.get("OPENAI_API_KEY"):
-        sys.exit("Set OPENAI_API_KEY to have a model name the tunes, or add --no-listen to only measure.")
+    if hear:
+        import listen
+        if not os.environ.get(listen.KEY):
+            sys.exit(f"Set {listen.KEY} to have {listen.MODEL} name the tunes, or add --no-listen to only measure.")
 
     import imageio_ffmpeg
     import measure
@@ -151,7 +153,6 @@ def main():
 
     heard = None
     if hear:
-        import listen
         n = len(listen.clips(regions, length))
         print(f"Sending {n} clip{'s' * (n > 1)} to {listen.MODEL}...", file=sys.stderr)
         heard = listen.listen(out / "audio.mp3", regions, length, ffmpeg)

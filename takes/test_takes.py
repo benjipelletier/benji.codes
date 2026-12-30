@@ -1,4 +1,4 @@
-"""uv run --with pytest --with librosa --with openai --with imageio-ffmpeg --with soundfile pytest"""
+"""uv run --with pytest --with librosa --with google-genai --with openai --with imageio-ffmpeg --with soundfile pytest"""
 import json
 from types import SimpleNamespace
 
@@ -86,22 +86,41 @@ def test_merge_flags_a_different_count_and_fixes_double_speed():
     assert [p["bpm"] for p in passes] == [132, 132, 132]
 
 
-def test_listen_sends_audio_and_reads_times(tmp_path):
-    """The request's shape, against a stand-in for the API. Not a test of the model."""
+HEARD = listen.Heard(blocks=[listen.Block(**block(start="0:02", end="0:15"))])
+
+
+def test_listen_reads_times(tmp_path):
     import imageio_ffmpeg
     import soundfile
     y, _ = demo.session()
     soundfile.write(tmp_path / "a.wav", y[:demo.SR * 20], demo.SR)
+    out = listen.listen(tmp_path / "a.wav", [(2, 20)], 20, imageio_ffmpeg.get_ffmpeg_exe(), lambda prompt, mp3: HEARD)
+    assert (out[0]["start"], out[0]["end"]) == (2, 15)
+
+
+# The requests' shape, against stand-ins for the APIs. Not a test of the models.
+
+def test_openai_request():
+    sent = {}
+    client = SimpleNamespace(responses=SimpleNamespace(
+        parse=lambda **kw: sent.update(kw) or SimpleNamespace(output_parsed=HEARD)))
+    assert listen.ask_openai("hello", b"mp3", client) == HEARD
+    assert sent["input"][0]["content"][1]["audio_url"].startswith("data:audio/mpeg;base64,")
+    json.dumps(sent["input"])
+
+
+def test_gemini_request():
+    import httpx2 as httpx
+    from google import genai
     sent = {}
 
-    def parse(**kw):
-        sent.update(kw)
-        heard = listen.Heard(blocks=[listen.Block(**block(start="0:02", end="0:15"))])
-        return SimpleNamespace(output_parsed=heard, output_text="")
+    def reply(request):
+        sent.update(json.loads(request.content))
+        part = {"text": HEARD.model_dump_json()}
+        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [part]}}]})
 
-    client = SimpleNamespace(responses=SimpleNamespace(parse=parse))
-    out = listen.listen(tmp_path / "a.wav", [(2, 20)], 20, imageio_ffmpeg.get_ffmpeg_exe(), client)
-    assert (out[0]["start"], out[0]["end"]) == (2, 15)
-    audio = sent["input"][0]["content"][1]
-    assert audio["type"] == "input_audio" and audio["audio_url"].startswith("data:audio/mpeg;base64,")
-    json.dumps(sent["input"])
+    client = genai.Client(api_key="x", http_options=genai.types.HttpOptions(
+        httpx_client=httpx.Client(transport=httpx.MockTransport(reply))))
+    assert listen.ask_gemini("hello", b"mp3", client) == HEARD
+    assert sent["contents"][0]["parts"][0]["inlineData"]["mime_type"] == "audio/mp3"
+    assert sent["generationConfig"]["responseMimeType"] == "application/json"
