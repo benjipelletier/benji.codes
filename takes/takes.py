@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["librosa>=1.0", "numpy", "numba", "google-genai>=3.12", "openai>=3.76", "pydantic>=2", "imageio-ffmpeg", "soundfile"]
+# dependencies = ["librosa>=1.0", "numpy", "numba", "openai>=3.76", "pydantic>=2", "imageio-ffmpeg", "soundfile"]
 # ///
 """Takes: turns a recording of a practice session into a timeline of what was practised.
 

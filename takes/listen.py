@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MODEL = os.environ.get("TAKES_MODEL", "gemini-4-argon")  # or gpt-6.3-astra
+MODEL = os.environ.get("TAKES_MODEL", "gemini-4-helium")  # or gpt-6.3-astra
 KEY = "GEMINI_API_KEY" if MODEL.startswith("gemini") else "OPENAI_API_KEY"
 LONGEST = 18 * 60  # OpenAI takes up to 20 minutes of audio at once; Gemini takes more
 
@@ -78,15 +78,18 @@ def clips(regions, length):
 
 
 def ask_gemini(prompt, mp3, client=None):
-    from google import genai
-    from google.genai import types
-    client = client or genai.Client(api_key=os.environ[KEY])
-    response = client.models.generate_content(
+    """Through Google's OpenAI-compatible endpoint, which takes the key as a bearer token."""
+    from openai import OpenAI
+    client = client or OpenAI(api_key=os.environ[KEY], base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+    response = client.chat.completions.parse(
         model=MODEL,
-        contents=[types.Part.from_bytes(data=mp3, mime_type="audio/mp3"), prompt],
-        config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=Heard),
+        messages=[{"role": "user", "content": [
+            {"type": "input_audio", "input_audio": {"data": base64.b64encode(mp3).decode(), "format": "mp3"}},
+            {"type": "text", "text": prompt},
+        ]}],
+        response_format=Heard,
     )
-    return response.parsed
+    return response.choices[0].message.parsed
 
 
 def ask_openai(prompt, mp3, client=None):

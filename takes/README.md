@@ -20,7 +20,7 @@ GEMINI_API_KEY=... uv run takes.py session.m4a
 Any audio or video file works. The result goes in `session.takes/` beside the recording:
 open `timeline.html` in a browser. `result.json` holds the same thing as data.
 
-With a key, the recording is sent to Google (`gemini-4-argon`) in clips of up to 18
+With a key, the recording is sent to Google (`gemini-4-helium`) in clips of up to 18
 minutes. To use OpenAI instead, set `TAKES_MODEL=gpt-6.3-astra` and `OPENAI_API_KEY`.
 
 ## How it works
@@ -35,8 +35,10 @@ minutes. To use OpenAI instead, set `TAKES_MODEL=gpt-6.3-astra` and `OPENAI_API_
 
 ## What to expect
 
-- **The listening step has never been run against the real model.** Its requests are
-  built with Google's and OpenAI's own SDKs and tested against stand-ins.
+- **Listening has been tried on the made-up session only.** Gemini 4 Helium ran it three
+  times: the blocks, types and "When the Saints" were right each time, but its counts and
+  tempos varied, which is why those come from measuring. Gemini 3.6 Flash got the tune
+  wrong. The OpenAI option has never been run.
 - **Measuring has only been tried on generated piano**, which is far cleaner than a phone
   in a room. Of 24 made-up sessions, 21 had every time through counted right.
 - A tune played once has nothing to count, so measuring alone shows it as "Played once,
@@ -48,5 +50,5 @@ minutes. To use OpenAI instead, set `TAKES_MODEL=gpt-6.3-astra` and `OPENAI_API_
 ## Tests
 
 ```bash
-uv run --with pytest --with librosa --with google-genai --with openai --with imageio-ffmpeg --with soundfile pytest
+uv run --with pytest --with librosa --with openai --with imageio-ffmpeg --with soundfile pytest
 ```

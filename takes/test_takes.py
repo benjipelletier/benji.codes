@@ -1,4 +1,4 @@
-"""uv run --with pytest --with librosa --with google-genai --with openai --with imageio-ffmpeg --with soundfile pytest"""
+"""uv run --with pytest --with librosa --with openai --with imageio-ffmpeg --with soundfile pytest"""
 import json
 from types import SimpleNamespace
 
@@ -110,17 +110,10 @@ def test_openai_request():
 
 
 def test_gemini_request():
-    import httpx2 as httpx
-    from google import genai
     sent = {}
-
-    def reply(request):
-        sent.update(json.loads(request.content))
-        part = {"text": HEARD.model_dump_json()}
-        return httpx.Response(200, json={"candidates": [{"content": {"role": "model", "parts": [part]}}]})
-
-    client = genai.Client(api_key="x", http_options=genai.types.HttpOptions(
-        httpx_client=httpx.Client(transport=httpx.MockTransport(reply))))
+    message = SimpleNamespace(message=SimpleNamespace(parsed=HEARD))
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
+        parse=lambda **kw: sent.update(kw) or SimpleNamespace(choices=[message]))))
     assert listen.ask_gemini("hello", b"mp3", client) == HEARD
-    assert sent["contents"][0]["parts"][0]["inlineData"]["mime_type"] == "audio/mp3"
-    assert sent["generationConfig"]["responseMimeType"] == "application/json"
+    assert sent["messages"][0]["content"][0]["input_audio"]["format"] == "mp3"
+    json.dumps(sent["messages"])
