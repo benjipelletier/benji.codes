@@ -1,0 +1,151 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { describe, finish, useJobs } from '@takes/lib/jobs';
+import { rename, session, type Session } from '@takes/lib/process';
+import { clock } from '@takes/lib/timeline';
+import { day, Icon, KIND, nameOf, pieces, tempo, times } from './parts';
+
+/** Never narrower than this, so an hour's session scrolls instead of shrinking. */
+const PIXELS_A_SECOND = 0.45;
+
+/** Neighbouring blocks of the same tune share one label. */
+function groups(s: Session) {
+  const out: { name: string; start: number; end: number }[] = [];
+  for (const b of s.blocks) {
+    const last = out[out.length - 1];
+    if (last?.name === nameOf(b)) last.end = b.end;
+    else out.push({ name: nameOf(b), start: b.start, end: b.end });
+  }
+  return out;
+}
+
+export function SessionPage({ id }: { id: string }) {
+  const job = useJobs().find((j) => j.id === id);
+  const [s, setS] = useState<Session | null>(null);
+  const [trouble, setTrouble] = useState('');
+  const [now, setNow] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef<HTMLAudioElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(() => session(id).then(setS, (e) => setTrouble(e.message)), [id]);
+  useEffect(() => void load(), [load, job?.step?.step]);
+
+  const at = s?.length ? (t: number) => `${(t / s.length!) * 100}%` : () => '0%';
+  const playFrom = (t: number) => {
+    const a = audio.current;
+    if (!a) return;
+    a.currentTime = t;
+    setNow(t);
+    a.play().catch((e) => e.name !== 'AbortError' && setTrouble("Couldn't play the recording"));
+  };
+  const toggle = () => (audio.current?.paused ? playFrom(audio.current.currentTime) : audio.current?.pause());
+
+  // Follow the playhead when it leaves the screen.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || !playing || !s?.length) return;
+    const x = (now / s.length) * box.scrollWidth;
+    if (x < box.scrollLeft || x > box.scrollLeft + box.clientWidth - 24) box.scrollTo({ left: x - 40, behavior: 'smooth' });
+  }, [now, playing, s]);
+
+  if (!s) return <main><Back />{trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}</main>;
+  const step = s.length && s.length > 2400 ? 600 : s.length && s.length > 1000 ? 300 : 120;
+  const done = s.clips.length > 0 && s.clips.every((c) => c.done);
+  const wrong = job?.error ?? s.clips.find((c) => c.error)?.error;
+  return (
+    <main>
+      <Back />
+      <section className="tk-card tk-player">
+        <input
+          className="tk-name"
+          aria-label="Name of this session"
+          defaultValue={s.name}
+          maxLength={200}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onBlur={(e) => {
+            const name = e.target.value.trim();
+            if (!name) e.target.value = s.name;
+            else if (name !== s.name) rename(id, name).then(() => setS({ ...s, name }), (x) => setTrouble(x.message));
+          }}
+        />
+        <p className="tk-quiet">{day(s.recordedAt)}{s.length ? `, ${clock(s.length)}` : ''}</p>
+        {s.blocks.length > 0 && (
+          <div className="tk-scroll" ref={scroller}>
+            <div className="tk-time" style={{ width: `max(100%, ${Math.round(s.length! * PIXELS_A_SECOND)}px)` }}>
+              <div className="tk-blocks">
+                {s.blocks.flatMap((b) =>
+                  pieces(b).map((p, i) => (
+                    <button
+                      key={`${b.start} ${p.start}`}
+                      type="button"
+                      className={`k-${b.type}${p.complete ? '' : ' part'}${now >= p.start && now < p.end ? ' on' : ''}`}
+                      style={{ left: at(p.start), width: `calc(${at(p.end - p.start)} - 2px)` }}
+                      aria-label={`Play ${nameOf(b)}, ${KIND[b.type]}${b.passes.length > 1 ? ` ${i + 1}` : ''}, from ${clock(p.start)}`}
+                      onClick={() => playFrom(p.start)}
+                    />
+                  )),
+                )}
+                <i className="tk-head" style={{ left: at(now) }} />
+              </div>
+              <div className="tk-labels" aria-hidden="true">
+                {/* A name with no room to be read is left to the list below. */}
+                {groups(s).filter((g) => (g.end - g.start) / s.length! > 0.06).map((g) => <span key={g.start} title={g.name} style={{ left: at(g.start), width: `calc(${at(g.end - g.start)} - 4px)` }}>{g.name}</span>)}
+              </div>
+              <div className="tk-axis" aria-hidden="true">
+                {Array.from({ length: Math.ceil(s.length! / step) }, (_, i) => <span key={i} style={{ left: at(i * step) }}>{clock(i * step)}</span>)}
+              </div>
+            </div>
+          </div>
+        )}
+        {s.audio && (
+          <div className="tk-controls">
+            <button type="button" className="tk-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} size={26} /></button>
+            <span className="tk-now">{clock(now)}<span className="tk-quiet"> / {clock(s.length ?? 0)}</span></span>
+            <a className="tk-button tk-icon" href={`/api/takes/sessions/${id}/audio?original=1`} aria-label="Download the recording"><Icon name="download" /></a>
+            <audio ref={audio} src={`/api/takes/sessions/${id}/audio`} preload="metadata" onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+          </div>
+        )}
+      </section>
+      {trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}
+      {job?.step ? (
+        <p className="tk-card" role="status">{describe(job.step)}</p>
+      ) : !done && (
+        <div className="tk-card tk-trouble">
+          <p>{wrong ?? 'Saved, but not worked out yet.'}</p>
+          <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>
+        </div>
+      )}
+      {done && !s.blocks.length && <p className="tk-card">No playing was found in this recording.</p>}
+      <ol className="tk-list">
+        {s.blocks.map((b) => (
+          <li key={b.start} className={`tk-card tk-block${now >= b.start && now < b.end ? ' on' : ''}`}>
+            <button type="button" className="tk-row" onClick={() => playFrom(b.start)}>
+              <span className="tk-what">
+                <strong>{nameOf(b)}</strong>
+                <span className="tk-facts">
+                  <span className={`tk-chip k-${b.type}`}>{[KIND[b.type], times(b)].filter(Boolean).join(' ')}</span>
+                  <span>{tempo(b)}</span>
+                </span>
+              </span>
+              <span className="tk-at">{clock(b.start)}</span>
+            </button>
+            {b.check.length > 0 && <p className="tk-check">Check this one: {b.check.join('; ')}</p>}
+            {(b.key || b.chords || b.tags.length > 0) && (
+              <details>
+                <summary>More</summary>
+                <p>{[b.key && `Key of ${b.key}`, b.form && `${b.form}${b.bars ? `, ${b.bars} bars` : ''}`, b.instrument].filter(Boolean).join('. ')}</p>
+                {b.tags.length > 0 && <p>{b.tags.join(', ')}</p>}
+                {b.chords && <pre>{b.chords}</pre>}
+              </details>
+            )}
+          </li>
+        ))}
+      </ol>
+    </main>
+  );
+}
+
+const Back = () => <Link href="/takes" className="tk-back"><Icon name="back" size={18} />All sessions</Link>;

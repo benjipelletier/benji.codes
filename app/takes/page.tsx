@@ -1,5 +1,12 @@
-import { Plain } from '@takes/components/Plain';
+import { Gate } from '@takes/components/Gate';
+import { Home } from '@takes/components/Home';
+
+export const dynamic = 'force-dynamic';
 
 export default function TakesPage() {
-  return <Plain />;
+  return (
+    <Gate>
+      <Home />
+    </Gate>
+  );
 }

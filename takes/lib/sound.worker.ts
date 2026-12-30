@@ -3,8 +3,7 @@
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { loadGraphModel, type GraphModel } from '@tensorflow/tfjs-converter';
 import * as tf from '@tensorflow/tfjs-core';
-import '@tensorflow/tfjs-backend-cpu';
-import '@tensorflow/tfjs-backend-webgl';
+import { setWasmPaths } from '@tensorflow/tfjs-backend-wasm';
 import { FRAMES, KEEP, STEP, WINDOW, findNotes } from './notes';
 import { SR, beats, playing } from './sound';
 import type { Stretch } from './types';
@@ -51,7 +50,9 @@ const round = (t: number) => Math.round(t * 1000) / 1000;
 
 self.onmessage = async ({ data: y }: MessageEvent<Float32Array>) => {
   try {
-    await tf.setBackend('webgl').then((ok) => ok || tf.setBackend('cpu'));
+    // WebAssembly rather than the graphics chip: phones' round to half precision.
+    setWasmPaths('/takes/wasm/');
+    if (!(await tf.setBackend('wasm'))) throw new Error("This browser can't read the sound. It's saved; try from another one.");
     const model = await loadGraphModel(new URL('/takes/model/model.json', self.location.origin).href);
     const found = playing(y);
     const windows = found.reduce((n, [a, b]) => n + (b - a >= SHORTEST ? Math.ceil(((b - a) * SR) / STEP) : 0), 0);

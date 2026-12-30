@@ -88,4 +88,15 @@ export const projects: ProjectConfig[] = [
     tags: ['voicings', 'piano', 'srs'],
     enabled: true,
   },
+  {
+    name: 'takes',
+    displayName: 'Takes',
+    icon: '●',
+    accent: '#4f7cff',
+    accentRgb: '79, 124, 255',
+    tagline: 'takes',
+    description: 'Record a practice session and get back a timeline: which tunes, how many times through, how fast, and whether it was the head, a solo or comping.',
+    tags: ['practice', 'recording', 'piano'],
+    enabled: true,
+  },
 ]

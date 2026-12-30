@@ -17,6 +17,8 @@ export const POST = ownerOnly(async (request) => {
   const body = await request.json().catch(() => null);
   const at = new Date(body?.recordedAt);
   if (!isId(body?.id) || typeof body.name !== 'string' || !body.name.trim() || Number.isNaN(+at)) return refuse(400, 'Bad recording');
+  // Said here because the upload that follows can't pass a reason on.
+  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) return refuse(503, 'The site has nowhere to keep recordings yet: connect a private Blob store to it in Vercel.');
   const sql = await db();
   await sql`INSERT INTO takes_sessions (id, name, recorded_at) VALUES (${body.id}, ${body.name.trim().slice(0, 200)}, ${at.toISOString()})
     ON CONFLICT (id) DO NOTHING`;

@@ -4,7 +4,6 @@ import { uploadPresigned } from '@vercel/blob/client';
 import type { Session } from '../../app/api/takes/read';
 import { forget, soundOf, type Kept } from './device';
 import type { FromWorker } from './sound.worker';
-import type { Note } from './types';
 
 export type { Session };
 export type Step = { step: 'saving' | 'notes' | 'listening'; progress?: number };
@@ -18,7 +17,7 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 }
 
 export const sessions = () => api<{ sessions: Session[] }>('sessions').then((d) => d.sessions);
-export const session = (id: string) => api<{ session: Session; notes: Note[] }>(`sessions/${id}`);
+export const session = (id: string) => api<{ session: Session }>(`sessions/${id}`).then((d) => d.session);
 export const rename = (id: string, name: string) => api(`sessions/${id}`, 'PATCH', { name });
 
 const ENDING: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
@@ -81,7 +80,7 @@ function read(y: Float32Array, tell: (progress: number) => void) {
 
 /** Finds the notes here, then has the model listen. Skips whatever is already done. */
 export async function analyse(id: string, tell: Tell, sound?: Blob): Promise<Session> {
-  let { session: s } = await session(id);
+  let s = await session(id);
   if (!s.audio || !s.clips.length) {
     tell({ step: 'notes' });
     if (!sound) {
@@ -106,5 +105,5 @@ export async function analyse(id: string, tell: Tell, sound?: Blob): Promise<Ses
     }
     if (!done) throw new Error('The model took too long');
   }
-  return (await session(id)).session;
+  return session(id);
 }

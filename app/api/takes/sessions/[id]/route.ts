@@ -20,7 +20,7 @@ export const GET = ownerOnly<Context>(async (_, { params }) => {
   const { id } = await params;
   const found = isId(id) && (await row(id));
   if (!found) return refuse(404, 'No such recording');
-  return Response.json({ session: summary(found), notes: ((found.stretches ?? []) as Stretch[]).flatMap((s) => s.notes) });
+  return Response.json({ session: summary(found) });
 });
 
 const time = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t) && t >= 0 && t < 86_400;

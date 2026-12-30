@@ -14,7 +14,7 @@ const SLACK = 11; // frames a note may dip for and still be one note
 const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 /** A frame number as seconds: each window's rows cover slightly less than its sound. */
-const seconds = (f: number) => (f * 256) / RATE - Math.floor(f / KEEP) * ((256 / RATE) * (FRAMES - WINDOW / 256) + 0.0018);
+const seconds = (f: number) => (f * 256) / RATE - Math.floor(f / FRAMES) * ((256 / RATE) * (FRAMES - WINDOW / 256) + 0.0018);
 
 /**
  * Basic Pitch's note finder, on flat arrays of 88 keys a row. Notes begin at onset

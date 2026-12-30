@@ -4,8 +4,8 @@ Turns one long recording of a practice session into a timeline: which tunes, how
 times through, at what tempo, and whether it was the head, a solo or comping. Tap any part
 to hear it.
 
-This is the first version, a command-line tool. It shares nothing with the rest of this
-repository and isn't part of the website.
+This is about the command-line version, in Python. The website's version, at
+`benji.codes/takes`, does the same steps in the browser; see [CLAUDE.md](CLAUDE.md).
 
 ## Run it
 

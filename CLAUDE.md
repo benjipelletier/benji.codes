@@ -20,13 +20,15 @@ benji.codes/
 │   ├── chongfuxi/          # /chongfuxi route
 │   ├── ifakepro/           # /ifakepro route
 │   ├── voiceshed/           # /voiceshed route
+│   ├── takes/              # /takes route
 │   └── api/                # API routes namespaced per project
 │       ├── riddleyu/
 │       ├── gecijielong/
 │       ├── longku/
 │       ├── chongfuxi/
 │       ├── ifakepro/
-│       └── voiceshed/
+│       ├── voiceshed/
+│       └── takes/
 ├── projects.config.ts      # Enable/disable projects, metadata
 ├── riddleyu/               # Source code (components, lib, styles)
 ├── gecijielong/            # Source code
@@ -34,7 +36,8 @@ benji.codes/
 ├── longku/                 # Source code
 ├── chongfuxi/              # Source code
 ├── ifakepro/               # Source code
-└── voiceshed/               # Source code
+├── voiceshed/               # Source code
+└── takes/                  # Source code, and a command-line version in Python
 ```
 
 ## Running locally
@@ -47,7 +50,7 @@ npm run dev   # localhost:3000
 ## Enabling/disabling projects
 
 Set `enabled: true/false` in `projects.config.ts`. Disabled projects don't appear
-on the landing page. All seven current projects are enabled.
+on the landing page. All eight current projects are enabled.
 
 ## Key conventions
 
@@ -55,7 +58,7 @@ on the landing page. All seven current projects are enabled.
 - Env vars namespaced: `<PROJECT>_DATABASE_URL` (e.g., `GECIJIELONG_DATABASE_URL`)
 - Vite projects use `dynamic(() => import(...), { ssr: false })` page wrappers
 - Lazy DB initialization pattern with `getDb()` to avoid build-time env var evaluation
-- Path aliases: `@riddleyu/*`, `@gecijielong/*`, `@jazz/*`, `@longku/*`, `@chongfuxi/*`, `@ifakepro/*`, `@voiceshed/*` defined in tsconfig paths
+- Path aliases: `@riddleyu/*`, `@gecijielong/*`, `@jazz/*`, `@longku/*`, `@chongfuxi/*`, `@ifakepro/*`, `@voiceshed/*`, `@takes/*` defined in tsconfig paths
 
 ## Third-party data
 
@@ -127,6 +130,12 @@ on the landing page. All seven current projects are enabled.
   and in `CREDITS.txt` there.
 - **voiceshed** also reads (never writes) the owner's **ifakepro** playlists
   (`IFAKEPRO_DATABASE_URL`) for its My charts practice.
+
+- **takes** finds notes with Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch-ts)
+  (Apache 2.0; its model and licence are in `public/takes/model/`) and makes mp3s with
+  [lamejs](https://www.npmjs.com/package/@breezystack/lamejs) (LGPL-3.0, an npm
+  dependency, unmodified). Its owner's recordings are sent to OpenAI to be described,
+  kept in a private Vercel Blob store, served only to the owner and never committed.
 
 ## 龙库 and 重复习 share a database
 

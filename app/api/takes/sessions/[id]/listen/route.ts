@@ -38,7 +38,7 @@ function placed(text: string, start: number, end: number): Heard[] {
 export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (request, { params }) => {
   const { id } = await params;
   const { clip } = (await request.json().catch(() => null)) ?? {};
-  if (!process.env.TAKES_OPENAI_API_KEY) return refuse(503, 'TAKES_OPENAI_API_KEY is not set');
+  if (!process.env.TAKES_OPENAI_API_KEY) return refuse(503, 'The recording is saved. To work it out, the site needs TAKES_OPENAI_API_KEY set in Vercel.');
   const sql = await db();
   const [row] = isId(id) ? await sql`SELECT * FROM takes_sessions WHERE id = ${id}` : [];
   if (!row?.audio || !row.stretches) return refuse(404, 'Nothing to listen to yet');
@@ -99,7 +99,7 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
     return Response.json({ done: true });
   } catch (e) {
     const refused = e instanceof OpenAI.APIError && e.status ? e : null;
-    const error = refused ? `OpenAI refused: ${refused.message}` : `The model gave no usable answer (${e instanceof Error ? e.message : e})`;
+    const error = refused ? `OpenAI refused: ${(refused.error as { message?: string })?.message ?? refused.message}` : `The model gave no usable answer (${e instanceof Error ? e.message : e})`;
     console.error('[takes]', error);
     await sql`UPDATE takes_listens SET finished_at = now(), error = ${error.slice(0, 500)}, seconds = CASE WHEN ${Boolean(refused)} THEN 0 ELSE seconds END WHERE id = ${listen}`;
     return refuse(502, error);
