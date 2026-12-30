@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Takes</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fbfaf7; --ink: #1d1c1a; --quiet: #6b6862; --line: #dedad1;
+    --head: #2f6fd0; --solo: #d2603a; --comping: #2b9270; --exercise: #8a63c4; --other: #8b877e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1a1917; --ink: #eeebe4; --quiet: #a29e95; --line: #3a3833;
+    --head: #75a5f0; --solo: #ec8a68; --comping: #5fc09f; --exercise: #b698e6; --other: #a29e95; } }
+  body { margin: 0 auto; max-width: 960px; padding: 24px 16px 64px; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  audio { width: 100%; }
+  .bar { position: sticky; top: 0; background: var(--bg); padding: 8px 0 12px; z-index: 1; }
+  .track { position: relative; height: 34px; margin-top: 6px; }
+  .track button { position: absolute; top: 0; height: 100%; min-width: 3px; padding: 0 4px; box-sizing: border-box;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px system-ui, sans-serif; color: var(--ink);
+    border: 1px solid var(--c); border-radius: 5px; background: color-mix(in srgb, var(--c) 20%, var(--bg)); cursor: pointer; }
+  .track button.partial { border-style: dashed; }
+  .track button.on { background: color-mix(in srgb, var(--c) 45%, var(--bg)); }
+  li.on { background: color-mix(in srgb, var(--c) 12%, var(--bg)); }
+  .now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); pointer-events: none; }
+  ol { list-style: none; margin: 16px 0 0; padding: 0; }
+  li { border-left: 4px solid var(--c); margin: 0 0 10px; padding: 8px 12px; border-radius: 0 6px 6px 0; }
+  .go { all: unset; cursor: pointer; font-weight: 600; }
+  .go:focus-visible, .track button:focus-visible, .pass:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .when { color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; margin-right: 8px; }
+  .details { color: var(--quiet); font-size: 14px; }
+  .check { font-size: 14px; }
+  .pass { font: 13px system-ui, sans-serif; margin: 6px 6px 0 0; padding: 6px 10px; border: 1px solid var(--line);
+    border-radius: 5px; background: none; color: inherit; cursor: pointer; }
+</style>
+<h1></h1>
+<div class="bar">
+  <audio controls src="audio.mp3" preload="metadata"></audio>
+  <div style="position:relative"><div class="track" id="blocks"></div><div class="track" id="passes"></div><div class="now"></div></div>
+</div>
+<ol></ol>
+<script>
+const R = /*RESULT*/null
+const $ = s => document.querySelector(s), audio = $('audio')
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+const COLOR = { head: 'head', solo: 'solo', comping: 'comping', exercise: 'exercise', repeated: 'head' }
+const color = b => `var(--${(b && COLOR[b.type]) || 'other'})`
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }
+const play = t => { audio.currentTime = t; audio.play() }
+const spans = []
+function place(track, x, c, text, label) {
+  const b = el('button', '', text)
+  b.style.cssText = `left:${x.start / R.length * 100}%;width:${(x.end - x.start) / R.length * 100}%;--c:${c}`
+  b.title = label; b.setAttribute('aria-label', label); b.onclick = () => play(x.start)
+  $(track).append(b); spans.push([x, b]); return b
+}
+$('h1').textContent = R.name
+document.title = `${R.name}: Takes`
+R.blocks.forEach((b, i) => {
+  place('#blocks', b, color(b), b.title, `${clock(b.start)} ${b.title}`)
+  const li = el('li'); li.style.setProperty('--c', color(b)); spans.push([b, li])
+  const go = el('button', 'go'); go.append(el('span', 'when', `${clock(b.start)} – ${clock(b.end)}`), b.title); go.onclick = () => play(b.start)
+  li.append(go)
+  if (b.details.length) li.append(el('div', 'details', b.details.join(' · ')))
+  if (b.check.length) li.append(el('div', 'check', `Check this one: ${b.check.join('; ')}`))
+  let n = 0
+  const row = el('div')
+  R.passes.filter(p => p.block === i).forEach(p => {
+    const name = p.complete ? `${++n}${p.bpm ? ` · ${Math.round(p.bpm)} bpm` : ''}` : 'partial'
+    const k = el('button', 'pass', name); k.setAttribute('aria-label', `Play pass ${name}`); k.onclick = () => play(p.start); row.append(k)
+    const t = place('#passes', p, color(b), p.complete ? String(n) : '', `${clock(p.start)} pass ${name}`)
+    if (!p.complete) t.classList.add('partial')
+  })
+  li.append(row); $('ol').append(li)
+})
+audio.ontimeupdate = () => {
+  const t = audio.currentTime
+  $('.now').style.left = `${t / R.length * 100}%`
+  for (const [x, e] of spans) e.classList.toggle('on', t > 0 && t >= x.start && t < x.end)
+}
+</script>
+</html>
