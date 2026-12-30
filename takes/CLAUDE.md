@@ -2,8 +2,9 @@
 
 Record or upload a practice session at `benji.codes/takes` and get a timeline: which tunes,
 how many times through, tempo, and head, solo, comping or exercise. Tap a block to hear it.
-The owner wants blocks on a **horizontal timeline**, not notes: one block for each time
-through, colour for the kind of playing. Phone first.
+One block for each time through on a **horizontal timeline**, colour for the kind of playing.
+The owner chose the dark look and the record: `components/useRecord.ts` draws it, both as the
+player (`Player.tsx`: tap it or turn it to move) and while a session is worked out. Phone first.
 
 Anyone can look at the sessions and play them. Only the owner (`TAKES_OWNER_EMAIL`, else
 `JAZZ_OWNER_EMAIL`) can record, upload, rename, delete, download originals or spend money.
