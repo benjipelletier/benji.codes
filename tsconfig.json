@@ -47,6 +47,9 @@
       ],
       "@voiceshed/*": [
         "voiceshed/*"
+      ],
+      "@takes/*": [
+        "takes/*"
       ]
     }
   },
@@ -71,6 +74,8 @@
     "ifakepro/components/**/*.tsx",
     "voiceshed/lib/**/*.ts",
     "voiceshed/components/**/*.tsx",
+    "takes/lib/**/*.ts",
+    "takes/components/**/*.tsx",
     "projects.config.ts",
     "next-env.d.ts",
     ".next/types/**/*.ts",
