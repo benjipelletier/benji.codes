@@ -1,0 +1,107 @@
+import OpenAI from 'openai';
+import { get } from '@vercel/blob';
+import { ownerOnly, refuse } from '@takes/lib/session';
+import { cut } from '@takes/lib/mp3';
+import { written } from '@takes/lib/notes';
+import { ANSWER, PROMPT } from '@takes/lib/prompt';
+import { clips } from '@takes/lib/timeline';
+import type { Heard, Stretch } from '@takes/lib/types';
+import { db, isId } from '../../../db';
+import { GIVEN_UP } from '../../../read';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
+
+const MODEL = process.env.TAKES_MODEL || 'gpt-6.3-astra';
+/** Minutes of sound the model may be sent in any 24 hours, whoever asks: about $1.40 for each 60. */
+const DAILY = Number(process.env.TAKES_DAILY_MINUTES || 120) * 60;
+
+const seconds = (clock: string) => clock.trim().split(':').reduce((t, part) => t * 60 + Number(part), 0);
+
+/** The model's answer, with times from the start of the session. */
+function placed(text: string, start: number, end: number): Heard[] {
+  const { blocks } = JSON.parse(text) as { blocks: any[] };
+  return blocks
+    .map((b) => ({
+      ...b,
+      start: start + seconds(b.start),
+      end: Math.min(start + seconds(b.end), end),
+      passes: b.passes.map((p: any) => ({ start: start + seconds(p.start), complete: p.complete })).filter((p: any) => p.start >= 0),
+    }))
+    .filter((b) => b.end > b.start);
+}
+
+/**
+ * Has the model listen to one clip. This is the only thing in Takes that costs money, so
+ * the time is booked before the call, against a limit nothing in the request can change.
+ */
+export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (request, { params }) => {
+  const { id } = await params;
+  const { clip } = (await request.json().catch(() => null)) ?? {};
+  if (!process.env.TAKES_OPENAI_API_KEY) return refuse(503, 'TAKES_OPENAI_API_KEY is not set');
+  const sql = await db();
+  const [row] = isId(id) ? await sql`SELECT * FROM takes_sessions WHERE id = ${id}` : [];
+  if (!row?.audio || !row.stretches) return refuse(404, 'Nothing to listen to yet');
+  const stretches = row.stretches as Stretch[];
+  const part = Number.isInteger(clip) ? clips(stretches, row.length)[clip] : undefined;
+  if (!part) return refuse(400, 'No such clip');
+  const file = await get(row.audio, { access: 'private' });
+  if (file?.statusCode !== 200) return refuse(404, 'The file is missing');
+  const sound = cut(new Uint8Array(await new Response(file.stream).arrayBuffer()), ...part);
+  if (!sound.seconds) return refuse(422, "Couldn't read the sound");
+
+  // One statement after a lock, so two requests at once can't both take the last of the limit.
+  const [, booked] = await sql.transaction([
+    sql`SELECT pg_advisory_xact_lock(hashtext('takes_listens'))`,
+    sql`INSERT INTO takes_listens (session_id, clip, seconds)
+      SELECT ${id}::uuid, ${clip}::int, ${sound.seconds}::float8
+      WHERE (SELECT coalesce(sum(seconds), 0) FROM takes_listens WHERE started_at > now() - interval '24 hours') + ${sound.seconds}::float8 <= ${DAILY}::float8
+        AND NOT EXISTS (SELECT 1 FROM takes_listens WHERE session_id = ${id}::uuid AND clip = ${clip}::int
+          AND (heard IS NOT NULL OR (finished_at IS NULL AND started_at > now() - ${GIVEN_UP / 1000}::float8 * interval '1 second')))
+      RETURNING id`,
+  ]);
+  if (!booked.length) {
+    const [same] = await sql`SELECT heard IS NOT NULL AS done FROM takes_listens WHERE session_id = ${id} AND clip = ${clip}
+      AND (heard IS NOT NULL OR (finished_at IS NULL AND started_at > now() - ${GIVEN_UP / 1000}::float8 * interval '1 second')) LIMIT 1`;
+    if (same) return Response.json({ done: same.done }); // already heard, or being heard now
+    return refuse(429, `That would go over the limit of ${DAILY / 60} minutes a day. The recording is saved; try again tomorrow.`);
+  }
+  const listen = booked[0].id;
+
+  const before = await sql`SELECT DISTINCT b->>'tune' AS tune FROM takes_listens, jsonb_array_elements(heard) b
+    WHERE session_id = ${id} AND clip < ${clip} AND b->>'tune' IS NOT NULL`;
+  const prompt = [
+    PROMPT,
+    before.length && `Tunes played earlier in this session: ${before.map((b) => b.tune).join(', ')}.`,
+    `The notes:\n\n${written(stretches, ...part) || '(none found)'}`,
+  ].filter(Boolean).join('\n\n');
+
+  try {
+    const openai = new OpenAI({ apiKey: process.env.TAKES_OPENAI_API_KEY, maxRetries: 0, timeout: 285_000 });
+    const answer = await openai.responses.create({
+      model: MODEL,
+      store: false,
+      max_output_tokens: 32_000,
+      text: { format: { type: 'json_schema', name: 'heard', strict: true, schema: ANSWER } },
+      input: [
+        {
+          role: 'user',
+          content: [
+            { type: 'input_text', text: prompt },
+            // Newer than this SDK's types, which have an older shape for audio.
+            { type: 'input_audio', audio_url: `data:audio/mpeg;base64,${Buffer.from(sound.mp3).toString('base64')}`, format: { type: 'audio/mpeg' } } as any,
+          ],
+        },
+      ],
+    });
+    const heard = placed(answer.output_text, ...part);
+    await sql`UPDATE takes_listens SET finished_at = now(), heard = ${JSON.stringify(heard)}::jsonb WHERE id = ${listen}`;
+    return Response.json({ done: true });
+  } catch (e) {
+    const refused = e instanceof OpenAI.APIError && e.status ? e : null;
+    const error = refused ? `OpenAI refused: ${refused.message}` : `The model gave no usable answer (${e instanceof Error ? e.message : e})`;
+    console.error('[takes]', error);
+    await sql`UPDATE takes_listens SET finished_at = now(), error = ${error.slice(0, 500)}, seconds = CASE WHEN ${Boolean(refused)} THEN 0 ELSE seconds END WHERE id = ${listen}`;
+    return refuse(502, error);
+  }
+});

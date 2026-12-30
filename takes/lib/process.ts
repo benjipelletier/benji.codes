@@ -1,0 +1,110 @@
+// Takes a recording from the device to a finished timeline. Every step is saved as it's
+// done, so whatever was interrupted carries on from where it got to, on any device.
+import { uploadPresigned } from '@vercel/blob/client';
+import type { Session } from '../../app/api/takes/read';
+import { forget, soundOf, type Kept } from './device';
+import type { FromWorker } from './sound.worker';
+import type { Note } from './types';
+
+export type { Session };
+export type Step = { step: 'saving' | 'notes' | 'listening'; progress?: number };
+type Tell = (s: Step) => void;
+
+async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const r = await fetch(`/api/takes/${path}`, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error ?? `The site answered ${r.status}`);
+  return data;
+}
+
+export const sessions = () => api<{ sessions: Session[] }>('sessions').then((d) => d.sessions);
+export const session = (id: string) => api<{ session: Session; notes: Note[] }>(`sessions/${id}`);
+export const rename = (id: string, name: string) => api(`sessions/${id}`, 'PATCH', { name });
+
+const ENDING: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
+
+async function send(id: string, kind: 'original' | 'audio', sound: Blob, tell: (progress: number) => void) {
+  const path = `takes/${id}/${kind}.${ENDING[sound.type] ?? 'bin'}`;
+  await uploadPresigned(path, sound, {
+    access: 'private',
+    handleUploadUrl: '/api/takes/upload',
+    contentType: sound.type,
+    multipart: sound.size > 20e6,
+    onUploadProgress: (e) => tell(e.percentage / 100),
+  });
+  await api(`sessions/${id}`, 'PATCH', { [kind]: path });
+}
+
+/** Saves the recording as it was made. Only then does the device let go of its copy. */
+export async function save(k: Kept, tell: Tell): Promise<Blob> {
+  tell({ step: 'saving' });
+  const sound = await soundOf(k);
+  if (!sound.size) {
+    await forget(k.id);
+    throw new Error('Nothing was recorded');
+  }
+  await api('sessions', 'POST', { id: k.id, name: k.name, recordedAt: k.recordedAt });
+  await send(k.id, 'original', sound, (progress) => tell({ step: 'saving', progress }));
+  await forget(k.id);
+  return sound;
+}
+
+/** Any audio or video the browser can open, as mono samples. */
+async function samples(sound: Blob): Promise<Float32Array> {
+  let audio: AudioBuffer;
+  try {
+    audio = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await sound.arrayBuffer());
+  } catch {
+    throw new Error("This browser can't open that kind of recording. It's saved; try from another one.");
+  }
+  const y = audio.getChannelData(0).slice();
+  for (let c = 1; c < audio.numberOfChannels; c++) {
+    const other = audio.getChannelData(c);
+    for (let i = 0; i < y.length; i++) y[i] += other[i];
+  }
+  if (audio.numberOfChannels > 1) for (let i = 0; i < y.length; i++) y[i] /= audio.numberOfChannels;
+  return y;
+}
+
+function read(y: Float32Array, tell: (progress: number) => void) {
+  const worker = new Worker(new URL('./sound.worker.ts', import.meta.url), { type: 'module' });
+  return new Promise<Extract<FromWorker, { mp3: Blob }>>((resolve, reject) => {
+    worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if ('progress' in data) tell(data.progress);
+      else if ('error' in data) reject(new Error(data.error));
+      else resolve(data);
+    };
+    worker.onerror = (e) => reject(new Error(e.message || "Couldn't read the sound"));
+    worker.postMessage(y, [y.buffer]);
+  }).finally(() => worker.terminate());
+}
+
+/** Finds the notes here, then has the model listen. Skips whatever is already done. */
+export async function analyse(id: string, tell: Tell, sound?: Blob): Promise<Session> {
+  let { session: s } = await session(id);
+  if (!s.audio || !s.clips.length) {
+    tell({ step: 'notes' });
+    if (!sound) {
+      const r = await fetch(`/api/takes/sessions/${id}/audio?original=1`);
+      if (!r.ok) throw new Error("Couldn't get the recording back");
+      sound = await r.blob();
+    }
+    const y = await samples(sound);
+    const length = y.length / 22050;
+    const { stretches, mp3 } = await read(y, (progress) => tell({ step: 'notes', progress }));
+    await send(id, 'audio', mp3, () => {});
+    ({ session: s } = await api<{ session: Session }>(`sessions/${id}`, 'PATCH', { length, stretches }));
+  }
+  // In order: a later clip is told which tunes the earlier ones found.
+  for (let clip = 0; clip < s.clips.length; clip++) {
+    if (s.clips[clip].done) continue;
+    tell({ step: 'listening', progress: clip / s.clips.length });
+    let done = false;
+    for (let tries = 0; !done && tries < 45; tries++) {
+      if (tries) await new Promise((r) => setTimeout(r, 8000)); // another tab or device already asked
+      ({ done } = await api<{ done: boolean }>(`sessions/${id}/listen`, 'POST', { clip }));
+    }
+    if (!done) throw new Error('The model took too long');
+  }
+  return (await session(id)).session;
+}
