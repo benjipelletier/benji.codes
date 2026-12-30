@@ -77,10 +77,3 @@ export async function retry(job: Job) {
   const k = (await kept()).find((x) => x.id === job.id);
   if (k) return start(k);
 }
-
-export function describe(step: Step): string {
-  const percent = step.progress ? ` ${Math.round(step.progress * 100)}%` : '';
-  if (step.step === 'saving') return `Saving${percent}`;
-  if (step.step === 'notes') return `Finding the notes${percent}`;
-  return 'Working out what you played';
-}

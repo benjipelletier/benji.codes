@@ -6,9 +6,9 @@ import * as tf from '@tensorflow/tfjs-core';
 import { setWasmPaths } from '@tensorflow/tfjs-backend-wasm';
 import { FRAMES, KEEP, STEP, WINDOW, findNotes } from './notes';
 import { SR, beats, playing } from './sound';
-import type { Stretch } from './types';
+import type { Note, Stretch } from './types';
 
-export type FromWorker = { progress: number } | { stretches: Stretch[]; mp3: Blob } | { error: string };
+export type FromWorker = { progress: number; upto: number; sketch: Note[] } | { stretches: Stretch[]; mp3: Blob } | { error: string };
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
 const SHORTEST = 8; // seconds; there's no harmony to read in less
 
@@ -23,8 +23,25 @@ function encode(y: Float32Array): Blob {
   return new Blob(parts, { type: 'audio/mpeg' });
 }
 
+/** Roughly what's sounding in one window, only for drawing as it goes. */
+function sketch(f: Float32Array, edge: number, rows: number, at: number): Note[] {
+  const out: Note[] = [];
+  for (let k = 0; k < 88; k++) {
+    let from = -1;
+    for (let i = 0; i <= rows; i++) {
+      const on = i < rows && f[edge + i * 88 + k] > 0.35;
+      if (on && from < 0) from = i;
+      if (!on && from >= 0) {
+        if (i - from > 5) out.push([at + (from * 256) / SR, at + (i * 256) / SR, k + 21]);
+        from = -1;
+      }
+    }
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
 /** Runs Basic Pitch over one stretch, two seconds at a time. */
-async function hear(model: GraphModel, y: Float32Array, start: number, step: () => void) {
+async function hear(model: GraphModel, y: Float32Array, start: number, step: (upto: number, sketch: Note[]) => void) {
   const lead = 15 * 256; // half the overlap, so the first window's trimmed edge is silence
   const want = Math.floor(y.length * (86 / SR));
   const frames = new Float32Array(want * 88);
@@ -41,7 +58,8 @@ async function hear(model: GraphModel, y: Float32Array, start: number, step: () 
     const edge = ((FRAMES - KEEP) / 2) * 88;
     frames.set(f.subarray(edge, edge + rows * 88) as Float32Array, w * KEEP * 88);
     onsets.set(o.subarray(edge, edge + rows * 88) as Float32Array, w * KEEP * 88);
-    step();
+    const at = start + (w * KEEP * 256) / SR;
+    step(at + (rows * 256) / SR, sketch(f as Float32Array, edge, rows, at));
   }
   return findNotes(frames, onsets, start);
 }
@@ -66,7 +84,7 @@ self.onmessage = async ({ data: y }: MessageEvent<Float32Array>) => {
         end: round(end),
         beats: long ? beats(y, start, end).map(round) : [],
         notes: long
-          ? (await hear(model, part, start, () => post({ progress: ++done / windows }))).map((n) => [round(n[0]), round(n[1]), n[2]])
+          ? (await hear(model, part, start, (upto, sketch) => post({ progress: ++done / windows, upto, sketch }))).map((n) => [round(n[0]), round(n[1]), n[2]])
           : [],
       });
     }

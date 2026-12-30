@@ -8,12 +8,12 @@ import { clips } from '@takes/lib/timeline';
 import type { Heard, Stretch } from '@takes/lib/types';
 import { book, BUSY } from '../../../blob';
 import { db, isId } from '../../../db';
+import { MODEL } from '../../../model';
 import { GIVEN_UP } from '../../../read';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-const MODEL = process.env.TAKES_MODEL || 'gpt-6.3-astra';
 /** Minutes of sound the model may be sent in any 24 hours, whoever asks: about $1.40 for each 60. */
 const DAILY = Number(process.env.TAKES_DAILY_MINUTES || 120) * 60;
 /** And in any 31 days: about $5. */

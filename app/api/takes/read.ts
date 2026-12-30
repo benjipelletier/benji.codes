@@ -1,5 +1,6 @@
 // What the pages are told about a session, worked out from its row and what the model said.
 import type { Heard, Stretch } from '@takes/lib/types';
+import { MODEL_NAME } from './model';
 import { clips, join } from '@takes/lib/timeline';
 
 interface Listen { id: number; clip: number; started_at: string; finished_at: string | null; heard: Heard[] | null; error: string | null }
@@ -32,6 +33,8 @@ export function summary(row: Record<string, any>) {
     name: row.name as string,
     recordedAt: row.recorded_at as string,
     length: row.length as number | null,
+    /** The model that listens, as people write it. */
+    model: MODEL_NAME,
     saved: Boolean(row.original),
     audio: Boolean(row.audio),
     /** One entry for each clip the model is sent; empty until the notes are in. */

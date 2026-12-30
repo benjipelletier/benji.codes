@@ -3,10 +3,12 @@
 import { uploadPresigned } from '@vercel/blob/client';
 import type { Session } from '../../app/api/takes/read';
 import { forget, soundOf, type Kept } from './device';
+import { found, live, over } from './live';
 import type { FromWorker } from './sound.worker';
+import type { Stretch } from './types';
 
 export type { Session };
-export type Step = { step: 'saving' | 'notes' | 'listening'; progress?: number };
+export type Step = { step: 'saving' | 'notes' | 'listening'; progress?: number; model?: string; part?: [number, number] };
 type Tell = (s: Step) => void;
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -44,8 +46,8 @@ export async function save(k: Kept, tell: Tell): Promise<Blob> {
     await forget(k.id);
     throw new Error('Nothing was recorded');
   }
-  await api('sessions', 'POST', { id: k.id, name: k.name, recordedAt: k.recordedAt });
-  await send(k.id, 'original', sound, (progress) => tell({ step: 'saving', progress }));
+  const { model } = await api<{ model: string }>('sessions', 'POST', { id: k.id, name: k.name, recordedAt: k.recordedAt });
+  await send(k.id, 'original', sound, (progress) => tell({ step: 'saving', progress, model }));
   await forget(k.id);
   return sound;
 }
@@ -67,11 +69,11 @@ async function samples(sound: Blob): Promise<Float32Array> {
   return y;
 }
 
-function read(y: Float32Array, tell: (progress: number) => void) {
+function read(y: Float32Array, tell: (now: Extract<FromWorker, { progress: number }>) => void) {
   const worker = new Worker(new URL('./sound.worker.ts', import.meta.url), { type: 'module' });
   return new Promise<Extract<FromWorker, { mp3: Blob }>>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-      if ('progress' in data) tell(data.progress);
+      if ('progress' in data) tell(data);
       else if ('error' in data) reject(new Error(data.error));
       else resolve(data);
     };
@@ -84,22 +86,35 @@ function read(y: Float32Array, tell: (progress: number) => void) {
 export async function analyse(id: string, tell: Tell, sound?: Blob): Promise<Session> {
   let s = await session(id);
   if (!s.audio || !s.clips.length) {
-    tell({ step: 'notes' });
+    const { model } = s;
+    tell({ step: 'notes', model });
     if (!sound) {
       const r = await fetch(`/api/takes/sessions/${id}/audio?original=1`);
       if (!r.ok) throw new Error("Couldn't get the recording back");
       sound = await r.blob();
     }
+    over(id); // nothing left from an earlier try
     const y = await samples(sound);
     const length = y.length / 22050;
-    const { stretches, mp3 } = await read(y, (progress) => tell({ step: 'notes', progress }));
+    const { stretches, mp3 } = await read(y, ({ progress, upto, sketch }) => {
+      const l = live(id);
+      l.length = length;
+      l.upto = upto;
+      l.notes.push(...sketch);
+      tell({ step: 'notes', progress, model });
+    });
+    found(id, length, stretches);
     await send(id, 'audio', mp3, () => {});
     ({ session: s } = await api<{ session: Session }>(`sessions/${id}`, 'PATCH', { length, stretches }));
   }
+  if (!live(id).notes.length && s.length && s.clips.some((c) => !c.done)) {
+    await api<{ stretches: Stretch[] }>(`sessions/${id}?notes=1`).then((d) => found(id, s.length!, d.stretches), () => {});
+  }
+  live(id).since = Date.now();
   // In order: a later clip is told which tunes the earlier ones found.
   for (let clip = 0; clip < s.clips.length; clip++) {
     if (s.clips[clip].done) continue;
-    tell({ step: 'listening', progress: clip / s.clips.length });
+    tell({ step: 'listening', model: s.model, part: [clip + 1, s.clips.length] });
     let done = false;
     for (let tries = 0; !done && tries < 45; tries++) {
       if (tries) await new Promise((r) => setTimeout(r, 8000)); // another tab or device already asked
@@ -107,5 +122,6 @@ export async function analyse(id: string, tell: Tell, sound?: Blob): Promise<Ses
     }
     if (!done) throw new Error('The model took too long');
   }
+  over(id);
   return session(id);
 }

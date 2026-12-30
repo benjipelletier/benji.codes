@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { describe, finish, useJobs } from '@takes/lib/jobs';
+import { finish, useJobs } from '@takes/lib/jobs';
 import { remove, rename, session, type Session } from '@takes/lib/process';
 import { clock } from '@takes/lib/timeline';
+import { Analysis } from './Analysis';
 import { day, Icon, KIND, nameOf, pieces, tempo, times } from './parts';
 
 /** Never narrower than this, so an hour's session scrolls instead of shrinking. */
@@ -30,6 +31,9 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
   const [playing, setPlaying] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const router = useRouter();
+  // Blocks rise into place when they've just been worked out, not on every visit.
+  const [watched, setWatched] = useState(false);
+  if (job?.step && !watched) setWatched(true);
   const audio = useRef<HTMLAudioElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -84,14 +88,14 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
         {s.blocks.length > 0 && (
           <div className="tk-scroll" ref={scroller}>
             <div className="tk-time" style={{ width: `max(100%, ${Math.round(s.length! * PIXELS_A_SECOND)}px)` }}>
-              <div className="tk-blocks">
+              <div className={`tk-blocks${watched ? ' tk-rise' : ''}`}>
                 {s.blocks.flatMap((b) =>
                   pieces(b).map((p, i) => (
                     <button
                       key={`${b.start} ${p.start}`}
                       type="button"
                       className={`k-${b.type}${p.complete ? '' : ' part'}${now >= p.start && now < p.end ? ' on' : ''}`}
-                      style={{ left: at(p.start), width: `calc(${at(p.end - p.start)} - 2px)` }}
+                      style={{ left: at(p.start), width: `calc(${at(p.end - p.start)} - 2px)`, animationDelay: `${(p.start / s.length!) * 1.2}s` }}
                       aria-label={`Play ${nameOf(b)}, ${KIND[b.type]}${b.passes.length > 1 ? ` ${i + 1}` : ''}, from ${clock(p.start)}`}
                       onClick={() => playFrom(p.start)}
                     />
@@ -120,7 +124,7 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
       </section>
       {trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}
       {job?.step ? (
-        <p className="tk-card" role="status">{describe(job.step)}</p>
+        <section className="tk-card tk-stage"><Analysis job={job} /></section>
       ) : !done && (
         <div className="tk-card tk-trouble">
           <p>{wrong ?? 'Saved, but not worked out yet.'}</p>

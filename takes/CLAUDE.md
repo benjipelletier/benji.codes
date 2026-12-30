@@ -25,6 +25,10 @@ Each step is saved when it's done, so an interrupted one carries on (`lib/proces
 5. **Joined** when read (`lib/timeline.ts`): tempos are measured, not the model's, and a time
    through that's the wrong length for the form is marked "Check this one".
 
+While that runs, `components/Analysis.tsx` draws the recording as a record, from its real notes
+(`lib/live.ts`), and names whatever is doing the work. Keep what it says true: the model gives
+no progress, so the page doesn't pretend to know any.
+
 `takes.py`, `notes.py` and `listen.py` are the command-line original. `sound.ts` finds the
 same beats as `notes.py` and `prompt.ts` holds the same prompt; change both together. The notes come out the same too.
 

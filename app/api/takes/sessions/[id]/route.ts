@@ -17,10 +17,12 @@ async function row(id: string) {
   return found;
 }
 
-export const GET = anyone<Context>(async (_, { params }, isOwner) => {
+export const GET = anyone<Context>(async (request, { params }, isOwner) => {
   const { id } = await params;
   const found = isId(id) && (await row(id));
   if (!found || !(isOwner || found.original)) return refuse(404, 'No such recording');
+  // For drawing while the model listens, when this device didn't find them itself.
+  if (isOwner && new URL(request.url).searchParams.has('notes')) return Response.json({ stretches: found.stretches ?? [] });
   return Response.json({ session: isOwner ? summary(found) : forVisitors(summary(found)) });
 });
 

@@ -1,6 +1,7 @@
 import { anyone, ownerOnly, refuse } from '@takes/lib/session';
 import { ROOM, used } from '../blob';
 import { db, isId } from '../db';
+import { MODEL_NAME } from '../model';
 import { forVisitors, summary } from '../read';
 
 export const dynamic = 'force-dynamic';
@@ -24,5 +25,5 @@ export const POST = ownerOnly(async (request) => {
   const sql = await db();
   await sql`INSERT INTO takes_sessions (id, name, recorded_at) VALUES (${body.id}, ${body.name.trim().slice(0, 200)}, ${at.toISOString()})
     ON CONFLICT (id) DO NOTHING`;
-  return Response.json({ id: body.id });
+  return Response.json({ id: body.id, model: MODEL_NAME });
 });
