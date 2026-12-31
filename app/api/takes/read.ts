@@ -1,6 +1,6 @@
 // What the pages are told about a session, worked out from its row and what the model said.
 import type { Bookmark, Heard, Stretch } from '@takes/lib/types';
-import { clips, join } from '@takes/lib/timeline';
+import { clips, join, marked } from '@takes/lib/timeline';
 import { LATEST, modelName, VERSIONS } from '@takes/lib/versions';
 
 interface Listen { id: number; clip: number; version: number; bookmarks: Bookmark[] | null; started_at: string; finished_at: string | null; heard: Heard[] | null; error: string | null }
@@ -53,7 +53,7 @@ export function summary(row: Record<string, any>, wanted?: number) {
     version: shown,
     versions: whole,
     blocks: stretches ? join(stretches, mine.flatMap((l) => l.heard!).sort((a, b) => a.start - b.start)) : [],
-    bookmarks: mine.flatMap((l) => l.bookmarks ?? []).sort((a, b) => a.at - b.at),
+    bookmarks: marked((row.bookmarks ?? []) as number[], mine.flatMap((l) => l.bookmarks ?? [])),
   };
 }
 

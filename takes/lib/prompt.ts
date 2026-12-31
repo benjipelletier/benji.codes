@@ -2,8 +2,8 @@
 // asks what version 1 did.
 import { TYPES } from './types';
 
-/** Said aloud while playing, to leave a bookmark. After Rudy Van Gelder, who recorded everyone. */
-export const CALL = 'Hey Rudy';
+/** Said aloud while playing, to leave a bookmark. public/takes/ear/worker.js listens for the same. */
+export const CALL = 'Takes, bookmark';
 
 export const PROMPT = `This is part of a musician's practice session, recorded on a phone, possibly with a backing track. You get the recording, and notes that software took from it. Divide it into blocks, in order, so they can find their way back to things.
 

@@ -4,7 +4,7 @@ import { ownerOnly, refuse } from '@takes/lib/session';
 import { cut } from '@takes/lib/mp3';
 import { written } from '@takes/lib/notes';
 import { ANSWER, PROMPT } from '@takes/lib/prompt';
-import { clips } from '@takes/lib/timeline';
+import { clips, clock } from '@takes/lib/timeline';
 import type { Bookmark, Heard, Stretch } from '@takes/lib/types';
 import { LATEST } from '@takes/lib/versions';
 import { book, BUSY } from '../../../blob';
@@ -85,9 +85,11 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
 
   const before = await sql`SELECT DISTINCT b->>'tune' AS tune FROM takes_listens, jsonb_array_elements(heard) b
     WHERE session_id = ${id} AND clip < ${clip} AND version = ${LATEST.number} AND b->>'tune' IS NOT NULL`;
+  const known = (row.bookmarks as number[]).filter((t) => t >= part[0] && t < part[1]);
   const prompt = [
     PROMPT,
     before.length && `Tunes played earlier in this session: ${before.map((b) => b.tune).join(', ')}.`,
+    known.length && `Bookmarks already noticed, some made by tapping without a word: about ${known.map((t) => clock(t - part[0])).join(', ')}. There may be others.`,
     `The notes:\n\n${written(stretches, ...part) || '(none found)'}`,
   ].filter(Boolean).join('\n\n');
 

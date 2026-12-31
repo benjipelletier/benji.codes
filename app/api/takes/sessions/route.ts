@@ -20,10 +20,12 @@ export const POST = ownerOnly(async (request) => {
   const body = await request.json().catch(() => null);
   const at = new Date(body?.recordedAt);
   if (!isId(body?.id) || typeof body.name !== 'string' || !body.name.trim() || Number.isNaN(+at)) return refuse(400, 'Bad recording');
+  const bookmarks = body.bookmarks ?? [];
+  if (!Array.isArray(bookmarks) || bookmarks.length > 1000 || !bookmarks.every((t) => typeof t === 'number' && t >= 0 && t < 86_400)) return refuse(400, 'Bad bookmarks');
   // Said here because the upload that follows can't pass a reason on.
   if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) return refuse(503, 'The site has nowhere to keep recordings yet: connect a private Blob store to it in Vercel.');
   const sql = await db();
-  await sql`INSERT INTO takes_sessions (id, name, recorded_at) VALUES (${body.id}, ${body.name.trim().slice(0, 200)}, ${at.toISOString()})
+  await sql`INSERT INTO takes_sessions (id, name, recorded_at, bookmarks) VALUES (${body.id}, ${body.name.trim().slice(0, 200)}, ${at.toISOString()}, ${JSON.stringify(bookmarks)}::jsonb)
     ON CONFLICT (id) DO NOTHING`;
   return Response.json({ id: body.id, model: modelName(LATEST.model) });
 });

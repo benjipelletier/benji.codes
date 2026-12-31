@@ -64,6 +64,8 @@ const DDL = [
   `ALTER TABLE takes_sessions ADD COLUMN IF NOT EXISTS reading INT NOT NULL DEFAULT 1`,
   `ALTER TABLE takes_listens ADD COLUMN IF NOT EXISTS bookmarks JSONB`,
   `ALTER TABLE takes_listens ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1`,
+  // Seconds in, for each bookmark made while recording.
+  `ALTER TABLE takes_sessions ADD COLUMN IF NOT EXISTS bookmarks JSONB NOT NULL DEFAULT '[]'`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -72,7 +74,7 @@ let ready: Promise<void> | null = null;
 export async function db() {
   const sql = getDb();
   ready ??= (async () => {
-    const [{ made }] = await sql`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'takes_listens' AND column_name = 'version') AS made`;
+    const [{ made }] = await sql`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'takes_sessions' AND column_name = 'bookmarks') AS made`;
     if (!made) await sql.transaction(DDL.map((s) => sql.query(s)));
   })().catch((e) => {
     ready = null;

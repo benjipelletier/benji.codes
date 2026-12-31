@@ -38,7 +38,11 @@ code together. **Anything that could change an answer needs a new entry there**,
 keeps its version. A session shows the newest version that heard all of it, older ones can still
 be looked at, and the owner can do it again with the newest, at the price shown.
 
-- **"Hey Rudy"** (`CALL` in `lib/prompt.ts`), said aloud, leaves a bookmark with whatever words follow.
+- **"Takes, bookmark"**, said aloud, leaves a bookmark with whatever words follow. While
+  recording on the site it's heard straight away, on the device (`lib/ear.ts`, `public/takes/ear/`,
+  rebuilt by `scripts/build-ear.py`), and kept with the recording; the model later adds the words,
+  and finds any that were missed or are in an upload. The phrase is in `CALL` (`lib/prompt.ts`) and,
+  as sounds, in `public/takes/ear/worker.js`: change both.
 - How well something was played isn't judged yet. The original recordings are kept, so it can
   be worked out for old sessions too.
 

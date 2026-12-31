@@ -120,6 +120,17 @@
 .tk-details pre { overflow-x: auto; padding: 12px; border-radius: 10px; background: var(--track); font: 500 14px/1.7 var(--cf-font-latin), sans-serif; }
 
 .tk-space { margin-top: 14px; text-align: center; font-size: 14px; }
+.tk-say { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 14px; border-radius: 16px; background: var(--head-tint); }
+.tk-say p { display: flex; flex-direction: column; gap: 2px; font-size: 14.5px; color: var(--head-ink); }
+.tk-say strong { font-size: 25px; letter-spacing: -.025em; line-height: 1.25; color: var(--ink); }
+.tk-marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.takes .tk-marks button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--track); color: var(--ink); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tk-marks svg:last-child { color: var(--quiet); }
+/* Big and bright, to be seen from the piano without looking. */
+.tk-got { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--comping); color: #1b2230; animation: tk-got 2.2s both; }
+.tk-got strong { font-size: 40px; letter-spacing: -.03em; line-height: 1.1; }
+.tk-got span { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@keyframes tk-got { 0%, 100% { opacity: 0; } 6%, 80% { opacity: 1; } }
 .tk-pin { position: absolute; top: -11px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; pointer-events: none; }
 .tk-pins { margin-bottom: 12px; }
 .takes .tk-pins .tk-row { width: 100%; min-height: 48px; padding-right: 16px; }

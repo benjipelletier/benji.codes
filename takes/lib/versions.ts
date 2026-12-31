@@ -12,7 +12,7 @@ export interface Version {
 
 export const VERSIONS: Version[] = [
   { number: 1, model: 'gpt-6.3-astra', reading: 1, what: 'Tunes, times through, and head, solo, comping or exercise.' },
-  { number: 2, model: 'gpt-6.3-astra', reading: 1, what: 'Hears "Hey Rudy" bookmarks, parts of a tune such as just the bridge, and what each hand does in an exercise.' },
+  { number: 2, model: 'gpt-6.3-astra', reading: 1, what: 'Hears "Takes, bookmark" and what you say after it, parts of a tune such as just the bridge, and what each hand does in an exercise.' },
 ];
 
 export const LATEST = VERSIONS[VERSIONS.length - 1];

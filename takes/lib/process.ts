@@ -49,7 +49,7 @@ export async function save(k: Kept, tell: Tell): Promise<Blob> {
     await forget(k.id);
     throw new Error('Nothing was recorded');
   }
-  const { model } = await api<{ model: string }>('sessions', 'POST', { id: k.id, name: k.name, recordedAt: k.recordedAt });
+  const { model } = await api<{ model: string }>('sessions', 'POST', { id: k.id, name: k.name, recordedAt: k.recordedAt, bookmarks: k.bookmarks ?? [] });
   await send(k.id, 'original', sound, (progress) => tell({ step: 'saving', progress, model }));
   await forget(k.id);
   return sound;
