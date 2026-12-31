@@ -1,6 +1,7 @@
 import { del, head } from '@vercel/blob';
 import { anyone, ownerOnly, refuse } from '@takes/lib/session';
 import type { Note, Stretch } from '@takes/lib/types';
+import { LATEST } from '@takes/lib/versions';
 import { book, BUSY } from '../../blob';
 import { db, isId } from '../../db';
 import { forVisitors, summary } from '../../read';
@@ -22,8 +23,10 @@ export const GET = anyone<Context>(async (request, { params }, isOwner) => {
   const found = isId(id) && (await row(id));
   if (!found || !(isOwner || found.original)) return refuse(404, 'No such recording');
   // For drawing the record.
-  if (new URL(request.url).searchParams.has('notes')) return Response.json({ stretches: found.stretches ?? [] });
-  return Response.json({ session: isOwner ? summary(found) : forVisitors(summary(found)) });
+  const asked = new URL(request.url).searchParams;
+  if (asked.has('notes')) return Response.json({ stretches: found.stretches ?? [] });
+  const session = summary(found, Number(asked.get('version')) || undefined);
+  return Response.json({ session: isOwner ? session : forVisitors(session) });
 });
 
 const time = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t) && t >= 0 && t < 86_400;
@@ -51,7 +54,7 @@ export const PATCH = ownerOnly<Context>(async (request, { params }) => {
   }
   if (body.stretches !== undefined) {
     if (!time(body.length) || !Array.isArray(body.stretches) || !body.stretches.every(stretch)) return refuse(400, 'Bad notes');
-    await sql`UPDATE takes_sessions SET length = ${body.length}, stretches = ${JSON.stringify(body.stretches)}::jsonb WHERE id = ${id}`;
+    await sql`UPDATE takes_sessions SET length = ${body.length}, stretches = ${JSON.stringify(body.stretches)}::jsonb, reading = ${LATEST.reading} WHERE id = ${id}`;
   }
   if (typeof body.name === 'string' && body.name.trim()) await sql`UPDATE takes_sessions SET name = ${body.name.trim().slice(0, 200)} WHERE id = ${id}`;
   return Response.json({ session: summary((await row(id))!) });
@@ -69,7 +72,7 @@ export const DELETE = ownerOnly<Context>(async (_, { params }) => {
   }
   await sql.transaction([
     sql`DELETE FROM takes_files WHERE session_id = ${id}`,
-    sql`UPDATE takes_listens SET heard = NULL WHERE session_id = ${id}`,
+    sql`UPDATE takes_listens SET heard = NULL, bookmarks = NULL WHERE session_id = ${id}`,
     sql`DELETE FROM takes_sessions WHERE id = ${id}`,
   ]);
   return Response.json({ ok: true });

@@ -132,7 +132,9 @@ on the landing page. All eight current projects are enabled.
   (`IFAKEPRO_DATABASE_URL`) for its My charts practice.
 
 - **takes** finds notes with Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch-ts)
-  (Apache 2.0; its model and licence are in `public/takes/model/`) and makes mp3s with
+  (Apache 2.0; its model and licence are in `public/takes/model/`), hears "Takes, bookmark" with
+  [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and its zh-en 3M keyword model (Apache 2.0, in
+  `public/takes/ear/`, changed as `takes/scripts/build-ear.py` says), and makes mp3s with
   [lamejs](https://www.npmjs.com/package/@breezystack/lamejs) (LGPL-3.0, an npm
   dependency, unmodified). Its owner's recordings are sent to OpenAI to be described,
   kept in a private Vercel Blob store and never committed. By the owner's choice anyone can

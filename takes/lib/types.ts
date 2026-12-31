@@ -29,6 +29,16 @@ export interface Heard {
   chords: string | null;
   passes: { start: number; complete: boolean }[];
   tags: string[];
+  /** Since version 2: the part of the form played, if not all of it. */
+  section?: string | null;
+  /** Since version 2: what each hand is practising. */
+  doing?: string | null;
+}
+
+/** Something the player said to find later. */
+export interface Bookmark {
+  at: number;
+  note: string;
 }
 
 /** One time through the form. */

@@ -19,7 +19,8 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 }
 
 export const sessions = () => api<{ sessions: Session[]; used: number; room: number | null }>('sessions');
-export const session = (id: string) => api<{ session: Session }>(`sessions/${id}`).then((d) => d.session);
+/** As the newest version heard it, or an older one. */
+export const session = (id: string, version?: number) => api<{ session: Session }>(`sessions/${id}${version ? `?version=${version}` : ''}`).then((d) => d.session);
 /** Every note found, for drawing. */
 export const notesOf = (id: string) => api<{ stretches: Stretch[] }>(`sessions/${id}?notes=1`).then((d) => d.stretches.flatMap((s) => s.notes));
 export const remove = (id: string) => api(`sessions/${id}`, 'DELETE');
@@ -48,7 +49,7 @@ export async function save(k: Kept, tell: Tell): Promise<Blob> {
     await forget(k.id);
     throw new Error('Nothing was recorded');
   }
-  const { model } = await api<{ model: string }>('sessions', 'POST', { id: k.id, name: k.name, recordedAt: k.recordedAt });
+  const { model } = await api<{ model: string }>('sessions', 'POST', { id: k.id, name: k.name, recordedAt: k.recordedAt, bookmarks: k.bookmarks ?? [] });
   await send(k.id, 'original', sound, (progress) => tell({ step: 'saving', progress, model }));
   await forget(k.id);
   return sound;
@@ -87,7 +88,7 @@ function read(y: Float32Array, tell: (now: Extract<FromWorker, { progress: numbe
 /** Finds the notes here, then has the model listen. Skips whatever is already done. */
 export async function analyse(id: string, tell: Tell, sound?: Blob): Promise<Session> {
   let s = await session(id);
-  if (!s.audio || !s.clips.length) {
+  if (!s.audio || !s.clips.length || s.stale) {
     const { model } = s;
     tell({ step: 'notes', model });
     if (!sound) {
@@ -106,7 +107,7 @@ export async function analyse(id: string, tell: Tell, sound?: Blob): Promise<Ses
       tell({ step: 'notes', progress, model });
     });
     found(id, length, stretches);
-    await send(id, 'audio', mp3, () => {});
+    if (!s.audio) await send(id, 'audio', mp3, () => {});
     ({ session: s } = await api<{ session: Session }>(`sessions/${id}`, 'PATCH', { length, stretches }));
   }
   if (!live(id).notes.length && s.length && s.clips.some((c) => !c.done)) {

@@ -41,10 +41,8 @@
 .tk-session strong { font-size: 17px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .tk-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
 .tk-title .tk-quiet { font-size: 14px; }
-.tk-tunes { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-tunes { display: grid; gap: 2px; margin-top: 3px; font-size: 15px; }
 .tk-session { padding: 12px 16px; }
-.tk-strip { position: relative; height: 28px; margin: 7px 0 5px; }
-.tk-strip i { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 3px; background: var(--k); }
 .tk-empty p { margin-top: 4px; color: var(--quiet); }
 .tk-heading + .tk-stage { margin-top: 12px; }
 .tk-analysis { display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -99,27 +97,62 @@
 .tk-head { position: absolute; top: -6px; bottom: -6px; width: 3px; margin-left: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 10px #fff; pointer-events: none; }
 .tk-times { display: flex; justify-content: space-between; margin: -6px 0 14px; font-size: 13.5px; color: var(--quiet); font-variant-numeric: tabular-nums; }
 
-.tk-rows { padding: 4px 0; overflow: hidden; }
-.tk-rows li + li { border-top: 1px solid var(--track); }
+.tk-rows { padding: 0; overflow: hidden; }
+.takes .tk-rows li + li, .tk-tune + ul, .tk-bits { border-top: 1px solid var(--track); }
 .tk-rows li.on { background: var(--k-tint); }
-.tk-line { display: flex; align-items: stretch; }
-.takes .tk-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 4px 8px 16px; border: 0; background: none; text-align: left; }
-.takes .tk-row:focus-visible, .takes .tk-more:focus-visible { outline-offset: -3px; }
-.tk-what { flex: 1; min-width: 0; display: grid; }
-.tk-what strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tk-facts { display: flex; align-items: center; gap: 9px; color: var(--quiet); font-size: 14px; white-space: nowrap; }
-.tk-kind { color: var(--k-ink); font-weight: 600; }
-.tk-kind::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--k); }
-.tk-at { color: var(--quiet); font-size: 15px; font-variant-numeric: tabular-nums; }
-.takes .tk-more { display: grid; place-items: center; flex: none; width: 44px; border: 0; background: none; color: var(--quiet); }
-.tk-more svg { transition: transform .15s; }
-.tk-more[aria-expanded=true] svg { transform: rotate(180deg); }
-.tk-check { padding: 0 16px 8px; font-size: 14px; color: var(--solo-ink); }
-.tk-details { padding: 0 16px 10px; font-size: 14.5px; }
-.tk-details p { margin-bottom: 6px; }
-.tk-details pre { overflow-x: auto; padding: 12px; border-radius: 10px; background: var(--track); font: 500 14px/1.7 var(--cf-font-latin), sans-serif; }
-
+.takes .tk-simple { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; background: none; color: inherit; font-size: 16px; text-align: left; text-decoration: none; }
+.takes .tk-simple:focus-visible, .takes .tk-row:focus-visible { outline-offset: -3px; }
+.tk-simple > svg { flex: none; margin: 0 -4px 0 -3px; color: var(--quiet); transition: transform .15s; }
+.tk-simple[aria-expanded=true] > svg { transform: rotate(180deg); }
+.tk-simple > strong { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.tk-dot { flex: none; width: 13px; height: 13px; border-radius: 4px; background: var(--k); }
+.takes .tk-row { display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 8px 16px; text-align: left; }
+.tk-what strong { overflow-wrap: anywhere; }
+.tk-what { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.tk-at { margin-left: auto; color: var(--quiet); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-emoji { font-size: 25px; line-height: 1; }
+.tk-bpm { margin-left: auto; color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-bpm b { font-size: 18px; font-weight: 700; color: var(--ink); }
+.tk-label { margin: 24px 0 8px 2px; font-size: 15px; font-weight: 600; color: var(--quiet); }
+.takes .tk-next { display: grid; gap: 4px; padding: 16px 18px; border-radius: 18px; background: #6d50d6; color: #f1edff; text-decoration: none; }
+.tk-next strong { font-size: 20px; letter-spacing: -.015em; line-height: 1.25; color: #fff; }
+.tk-next span:first-child { font-size: 14.5px; }
+.tk-list + .tk-next, .tk-card + .tk-next { margin-top: 12px; }
+.tk-big { font-size: 44px; line-height: 1.2; }
+.tk-tuneset { display: grid; gap: 12px; margin-top: 12px; }
+.tk-tuneset > .tk-card { margin-top: 0; }
+.tk-tune { display: flex; align-items: center; gap: 11px; min-height: 58px; padding: 6px 16px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+.tk-tune > span { font-size: 24px; }
+.takes .tk-tune a { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; color: inherit; text-decoration: none; }
+.tk-tune svg { flex: none; color: var(--quiet); }
+.tk-inside { display: grid; gap: 10px; padding: 2px 16px 16px; font-size: 15px; }
+.tk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+.takes .tk-tiles button { height: 46px; padding: 0; border: 0; border-radius: 10px; background: var(--k); color: #131826; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.takes .tk-tiles .part { background: none; box-shadow: inset 0 0 0 1.5px var(--k); color: var(--k-ink); }
+.takes .tk-tiles .on { outline: 3px solid #fff; outline-offset: 1px; }
+.tk-inside pre { overflow-x: auto; padding: 12px; border-radius: 10px; background: var(--track); font: 500 14px/1.7 var(--cf-font-latin), sans-serif; }
+.tk-bits .tk-simple { min-height: 46px; padding-left: 46px; font-size: 15px; }
 .tk-space { margin-top: 14px; text-align: center; font-size: 14px; }
+.tk-say { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 14px; border-radius: 16px; background: var(--head-tint); }
+.tk-say p { display: flex; flex-direction: column; gap: 2px; font-size: 14.5px; color: var(--head-ink); }
+.tk-say strong { font-size: 25px; letter-spacing: -.025em; line-height: 1.25; color: var(--ink); }
+.tk-marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.takes .tk-marks button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--track); color: var(--ink); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tk-marks svg:last-child { color: var(--quiet); }
+/* Big and bright, to be seen from the piano without looking. */
+.tk-got { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--comping); color: #1b2230; animation: tk-got 2.2s both; }
+.tk-got strong { font-size: 40px; letter-spacing: -.03em; line-height: 1.1; }
+.tk-got span { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@keyframes tk-got { 0%, 100% { opacity: 0; } 6%, 80% { opacity: 1; } }
+.tk-pin { position: absolute; top: -11px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; pointer-events: none; }
+.tk-pins { margin-bottom: 12px; }
+.takes .tk-pins .tk-row { width: 100%; min-height: 48px; padding-right: 16px; }
+.tk-pins svg { flex: none; color: var(--quiet); }
+.tk-pins .tk-what { overflow-wrap: anywhere; font-size: 16px; }
+.tk-version { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 20px; color: var(--quiet); font-size: 14px; text-align: center; text-wrap: balance; }
+.tk-version div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.takes .tk-version div button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--quiet); font-size: 14px; font-weight: 600; }
+.takes .tk-version div button[aria-pressed=true] { background: var(--card); color: var(--ink); }
 .takes .tk-delete { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 16px; border: 0; background: none; color: var(--solo-ink); font-size: 15px; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { .takes *, .takes { animation: none !important; transition: none !important; } }

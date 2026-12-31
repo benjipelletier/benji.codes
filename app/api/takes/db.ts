@@ -60,6 +60,12 @@ const DDL = [
   // Visitors have a smaller share of the allowance than the whole.
   `ALTER TABLE takes_blob_use ADD COLUMN IF NOT EXISTS visitor BOOLEAN NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS idx_takes_blob_use_at ON takes_blob_use(at)`,
+  // Which version (takes/lib/versions.ts) each answer came from, and which found the notes.
+  `ALTER TABLE takes_sessions ADD COLUMN IF NOT EXISTS reading INT NOT NULL DEFAULT 1`,
+  `ALTER TABLE takes_listens ADD COLUMN IF NOT EXISTS bookmarks JSONB`,
+  `ALTER TABLE takes_listens ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1`,
+  // Seconds in, for each bookmark made while recording.
+  `ALTER TABLE takes_sessions ADD COLUMN IF NOT EXISTS bookmarks JSONB NOT NULL DEFAULT '[]'`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -68,7 +74,7 @@ let ready: Promise<void> | null = null;
 export async function db() {
   const sql = getDb();
   ready ??= (async () => {
-    const [{ made }] = await sql`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'takes_blob_use' AND column_name = 'visitor') AS made`;
+    const [{ made }] = await sql`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'takes_sessions' AND column_name = 'bookmarks') AS made`;
     if (!made) await sql.transaction(DDL.map((s) => sql.query(s)));
   })().catch((e) => {
     ready = null;

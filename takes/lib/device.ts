@@ -6,6 +6,8 @@ export interface Kept {
   name: string;
   recordedAt: string;
   type: string;
+  /** Seconds in, for each bookmark made while recording. */
+  bookmarks?: number[];
 }
 
 function open(): Promise<IDBDatabase> {

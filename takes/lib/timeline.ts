@@ -1,5 +1,5 @@
 // Puts measured times and tempos on what the model said, and flags what doesn't add up.
-import type { Block, Heard, Pass, Stretch } from './types';
+import type { Block, Bookmark, Heard, Pass, Stretch } from './types';
 
 /** 65 → "1:05" */
 export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -34,6 +34,16 @@ export function speed(pulse: number[], start: number, end: number, about: number
     if (Math.abs(bpm / about - 1) > 0.15) return null;
   }
   return Math.round(bpm * 10) / 10;
+}
+
+/** Bookmarks made while recording, with the words the model heard, and any only it heard. */
+export function marked(made: number[], heard: Bookmark[]): Bookmark[] {
+  const left = [...heard];
+  const mine = made.map((at) => {
+    const i = left.findIndex((b) => Math.abs(b.at - at) < 6);
+    return { at, note: i < 0 ? '' : left.splice(i, 1)[0].note };
+  });
+  return [...mine, ...left].sort((a, b) => a.at - b.at);
 }
 
 export function join(stretches: Stretch[], heard: Heard[]): Block[] {

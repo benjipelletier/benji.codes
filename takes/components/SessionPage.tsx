@@ -1,18 +1,21 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { finish, useJobs } from '@takes/lib/jobs';
 import { notesOf, remove, rename, session, type Session } from '@takes/lib/process';
 import { clock } from '@takes/lib/timeline';
 import type { Note } from '@takes/lib/types';
+import { LATEST, price, VERSIONS } from '@takes/lib/versions';
 import { Analysis } from './Analysis';
-import { day, Icon, KIND, nameOf, pieces, tempo, times } from './parts';
+import { Blocks } from './Blocks';
+import { Back, day, Icon, KIND, nameOf, pieces, tempo } from './parts';
 import { Player } from './Player';
 
 /** Never narrower than this, so an hour's session scrolls instead of shrinking. */
 const PIXELS_A_SECOND = 0.45;
+/** A bookmark is usually about what was just played, so it starts this many seconds before. */
+const BEFORE = 10;
 
 export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
   const job = useJobs().find((j) => j.id === id);
@@ -20,7 +23,6 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
   const [trouble, setTrouble] = useState('');
   const [now, setNow] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [open, setOpen] = useState<number | null>(null);
   const router = useRouter();
   // Blocks rise into place when they've just been worked out, not on every visit.
   const [watched, setWatched] = useState(false);
@@ -28,7 +30,8 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
   const audio = useRef<HTMLAudioElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(() => session(id).then(setS, (e) => setTrouble(e.message)), [id]);
+  const [version, setVersion] = useState<number>();
+  const load = useCallback(() => session(id, version).then(setS, (e) => setTrouble(e.message)), [id, version]);
   useEffect(() => void load(), [load, job?.step?.step]);
 
   const [notes, setNotes] = useState<Note[]>([]);
@@ -70,7 +73,6 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
   }, [now, playing, s]);
 
   if (!s) return <main><Back />{trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}</main>;
-  const done = s.clips.length > 0 && s.clips.every((c) => c.done);
   const wrong = job?.error ?? s.clips.find((c) => c.error)?.error;
   const current = s.blocks.find((b) => now >= b.start && now < b.end);
   return (
@@ -115,6 +117,7 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
                   />
                 )),
               )}
+              {s.bookmarks.map((b, i) => <i key={i} className="tk-pin" style={{ left: at(b.at) }} />)}
               <i className="tk-head" style={{ left: at(now) }} />
             </div>
           </div>
@@ -125,48 +128,42 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
       {trouble && <p className="tk-card tk-alert" role="alert">{trouble}</p>}
       {job?.step ? (
         <section className="tk-card tk-stage"><Analysis job={job} /></section>
-      ) : !done && (
+      ) : (!s.done || job?.error) && (
         <div className="tk-card tk-trouble">
           <p>{wrong ?? 'Saved, but not worked out yet.'}</p>
-          {isOwner && <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>}
+          {isOwner && <button type="button" className="tk-button" onClick={() => void finish(s)}>{s.done ? 'Try again' : 'Work it out'}</button>}
         </div>
       )}
-      {done && !s.blocks.length && <p className="tk-card">No playing was found in this recording.</p>}
-      {s.blocks.length > 0 && (
-        <ol className="tk-card tk-rows">
-          {s.blocks.map((b) => {
-            const more = Boolean(b.key || b.chords || b.tags.length);
-            return (
-              <li key={b.start} className={`k-${b.type}${now >= b.start && now < b.end ? ' on' : ''}`}>
-                <div className="tk-line">
-                  <button type="button" className="tk-row" onClick={() => playFrom(b.start)}>
-                    <span className="tk-what">
-                      <strong>{nameOf(b)}</strong>
-                      <span className="tk-facts">
-                        <span className="tk-kind">{[KIND[b.type], times(b)].filter(Boolean).join(' ')}</span>
-                        <span>{tempo(b)}</span>
-                      </span>
-                    </span>
-                    <span className="tk-at">{clock(b.start)}</span>
-                  </button>
-                  {more && (
-                    <button type="button" className="tk-more" aria-expanded={open === b.start} aria-label={`More about ${nameOf(b)} at ${clock(b.start)}`} onClick={() => setOpen(open === b.start ? null : b.start)}>
-                      <Icon name="down" size={18} />
-                    </button>
-                  )}
-                </div>
-                {b.check.length > 0 && <p className="tk-check">Check this one: {b.check.join('; ')}</p>}
-                {open === b.start && (
-                  <div className="tk-details">
-                    <p>{[b.key && `Key of ${b.key}`, b.form && `${b.form}${b.bars ? `, ${b.bars} bars` : ''}`, b.instrument].filter(Boolean).join('. ')}</p>
-                    {b.tags.length > 0 && <p>{b.tags.join(', ')}</p>}
-                    {b.chords && <pre>{b.chords}</pre>}
-                  </div>
-                )}
-              </li>
-            );
-          })}
+      {s.done && !s.blocks.length && <p className="tk-card">No playing was found in this recording.</p>}
+      {s.bookmarks.length > 0 && (
+        <ol className="tk-card tk-rows tk-pins">
+          {s.bookmarks.map((b, i) => (
+            <li key={i}>
+              <button type="button" className="tk-row" onClick={() => playFrom(Math.max(0, b.at - BEFORE))}>
+                <Icon name="flag" size={18} />
+                <strong className="tk-what">{b.note || 'Bookmark'}</strong>
+                <span className="tk-at">{clock(b.at)}</span>
+              </button>
+            </li>
+          ))}
         </ol>
+      )}
+      {s.blocks.length > 0 && <Blocks blocks={s.blocks} now={now} playFrom={playFrom} />}
+      {s.done && !job?.step && (
+        <footer className="tk-version">
+          <p>{VERSIONS.find((v) => v.number === s.version)?.what}</p>
+          <div>
+            {s.versions.map((v) => (
+              <button key={v} type="button" aria-pressed={v === s.version} onClick={() => setVersion(v)}>Version {v}</button>
+            ))}
+          </div>
+          {isOwner && !s.versions.includes(LATEST.number) && (
+            <>
+              <button type="button" className="tk-button" onClick={() => { setVersion(undefined); void finish(s); }}>Analyze again with version {LATEST.number}</button>
+              <p>{LATEST.what} Costs about {price(s.length!)}.</p>
+            </>
+          )}
+        </footer>
       )}
       {isOwner && !job?.step && (
         <button
@@ -182,5 +179,3 @@ export function SessionPage({ id, isOwner }: { id: string; isOwner: boolean }) {
     </main>
   );
 }
-
-const Back = () => <Link href="/takes" className="tk-back"><Icon name="back" size={18} />All sessions</Link>;
