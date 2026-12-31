@@ -8,6 +8,7 @@ const PATHS = {
   pause: <path d="M8.5 6v12M15.5 6v12" strokeWidth="3.5" />,
   back: <path d="M15 5l-7 7 7 7" />,
   down: <path d="M6 9l6 6 6-6" />,
+  flag: <path d="M6 21V4h12l-3 4.5 3 4.5H6" />,
   download: <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />,
 };
 

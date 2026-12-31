@@ -91,10 +91,31 @@ export const fineClock = (t: number) => {
   return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 };
 
-/** One row for every four beats: time, bass, the notes that ring longest, and the top line. */
+/** How often something was struck on each beat and off-beat of some bars, a chord counting once. */
+function rhythm(notes: Note[], pulse: number[]): string {
+  const count = (low: number, high: number) => {
+    const slots = Array<number>(8).fill(0);
+    let last = -1;
+    let i = 0;
+    for (const [start] of notes.filter((n) => n[2] >= low && n[2] < high).sort((a, b) => a[0] - b[0])) {
+      if (start - last < 0.07) continue;
+      while (i + 2 < pulse.length && pulse[i + 1] <= start) i++;
+      const beat = i + (start - pulse[i]) / (pulse[i + 1] - pulse[i]);
+      if (beat < -0.15 || beat >= pulse.length - 1.15) continue;
+      last = start;
+      const past = beat + 0.15 - Math.floor(beat + 0.15); // 0.15 is on the beat
+      slots[(Math.floor(beat + 0.15) % 4) * 2 + (past < 0.45 ? 0 : 1)]++;
+    }
+    return slots.map((n, k) => `${(k >> 1) + 1}${k % 2 ? '&' : ''}:${n}`).join(' ');
+  };
+  return `middle ${count(48, 72)} top ${count(72, 128)}`;
+}
+
+/** One row for every four beats, and a line on the rhythm after every eight: time, bass, the notes that ring longest, and the top line. */
 export function sheet(notes: Note[], pulse: number[], offset = 0): string {
   const rows: string[] = [];
   for (let i = 0; i + 4 < pulse.length; i += 4) {
+    const row = i / 4 + 1;
     const edge = pulse.slice(i, i + 5).map((t) => t - 0.06);
     const bar = notes.filter((n) => edge[0] <= n[0] && n[0] < edge[4]);
     const bass: string[] = [];
@@ -113,7 +134,11 @@ export function sheet(notes: Note[], pulse: number[], offset = 0): string {
     const ring = Array.from({ length: 12 }, (_, p) => ({ p, t: 0 }));
     for (const n of bar) ring[n[2] % 12].t += Math.min(n[1], edge[4]) - n[0];
     const most = ring.filter((r) => r.t > 0).sort((x, z) => z.t - x.t).slice(0, 5).map((r) => NAMES[r.p]).join(' ') || '-';
-    rows.push(`${i / 4 + 1} ${fineClock(Math.max(0, pulse[i] - offset))} bass ${bass.join(' ')} notes ${most} top ${top.join(' | ')}`);
+    rows.push(`${row} ${fineClock(Math.max(0, pulse[i] - offset))} bass ${bass.join(' ')} notes ${most} top ${top.join(' | ')}`);
+    if (row % 8 === 0 || i + 8 >= pulse.length) {
+      const first = Math.floor((row - 1) / 8) * 32;
+      rows.push(`rhythm of rows ${first / 4 + 1} to ${row}: ${rhythm(notes, pulse.slice(first, i + 5))}`);
+    }
   }
   return rows.join('\n');
 }

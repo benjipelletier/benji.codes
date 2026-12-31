@@ -120,6 +120,15 @@
 .tk-details pre { overflow-x: auto; padding: 12px; border-radius: 10px; background: var(--track); font: 500 14px/1.7 var(--cf-font-latin), sans-serif; }
 
 .tk-space { margin-top: 14px; text-align: center; font-size: 14px; }
+.tk-pin { position: absolute; top: -11px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; pointer-events: none; }
+.tk-pins { margin-bottom: 12px; }
+.takes .tk-pins .tk-row { width: 100%; min-height: 48px; padding-right: 16px; }
+.tk-pins svg { flex: none; color: var(--quiet); }
+.tk-pins .tk-what { overflow-wrap: anywhere; font-size: 16px; }
+.tk-version { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 20px; color: var(--quiet); font-size: 14px; text-align: center; text-wrap: balance; }
+.tk-version div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.takes .tk-version div button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--quiet); font-size: 14px; font-weight: 600; }
+.takes .tk-version div button[aria-pressed=true] { background: var(--card); color: var(--ink); }
 .takes .tk-delete { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 16px; border: 0; background: none; color: var(--solo-ink); font-size: 15px; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { .takes *, .takes { animation: none !important; transition: none !important; } }

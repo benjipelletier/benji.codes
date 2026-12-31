@@ -5,10 +5,10 @@ import { cut } from '@takes/lib/mp3';
 import { written } from '@takes/lib/notes';
 import { ANSWER, PROMPT } from '@takes/lib/prompt';
 import { clips } from '@takes/lib/timeline';
-import type { Heard, Stretch } from '@takes/lib/types';
+import type { Bookmark, Heard, Stretch } from '@takes/lib/types';
+import { LATEST } from '@takes/lib/versions';
 import { book, BUSY } from '../../../blob';
 import { db, isId } from '../../../db';
-import { MODEL } from '../../../model';
 import { GIVEN_UP } from '../../../read';
 
 export const dynamic = 'force-dynamic';
@@ -22,9 +22,9 @@ const MONTHLY = Number(process.env.TAKES_MONTHLY_MINUTES || 210) * 60;
 const seconds = (clock: string) => clock.trim().split(':').reduce((t, part) => t * 60 + Number(part), 0);
 
 /** The model's answer, with times from the start of the session. */
-function placed(text: string, start: number, end: number): Heard[] {
-  const { blocks } = JSON.parse(text) as { blocks: any[] };
-  return blocks
+function placed(text: string, start: number, end: number): { heard: Heard[]; bookmarks: Bookmark[] } {
+  const { blocks, bookmarks } = JSON.parse(text) as { blocks: any[]; bookmarks: any[] };
+  const heard = blocks
     .map((b) => ({
       ...b,
       start: start + seconds(b.start),
@@ -32,6 +32,7 @@ function placed(text: string, start: number, end: number): Heard[] {
       passes: b.passes.map((p: any) => ({ start: start + seconds(p.start), complete: p.complete })).filter((p: any) => p.start >= 0),
     }))
     .filter((b) => b.end > b.start);
+  return { heard, bookmarks: bookmarks.map((b) => ({ at: start + seconds(b.at), note: String(b.note).trim() })).filter((b) => b.at < end) };
 }
 
 /**
@@ -49,7 +50,7 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
   const part = Number.isInteger(clip) ? clips(stretches, row.length)[clip] : undefined;
   if (!part) return refuse(400, 'No such clip');
   const already = async () => {
-    const [same] = await sql`SELECT heard IS NOT NULL AS done FROM takes_listens WHERE session_id = ${id} AND clip = ${clip}
+    const [same] = await sql`SELECT heard IS NOT NULL AS done FROM takes_listens WHERE session_id = ${id} AND clip = ${clip} AND version = ${LATEST.number}
       AND (heard IS NOT NULL OR (finished_at IS NULL AND started_at > now() - ${GIVEN_UP / 1000}::float8 * interval '1 second')) LIMIT 1`;
     return same && Response.json({ done: same.done }); // already heard, or being heard now
   };
@@ -65,11 +66,11 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
   // One statement after a lock, so two requests at once can't both take the last of the limit.
   const [, booked] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(hashtext('takes_listens'))`,
-    sql`INSERT INTO takes_listens (session_id, clip, seconds)
-      SELECT ${id}::uuid, ${clip}::int, ${sound.seconds}::float8
+    sql`INSERT INTO takes_listens (session_id, clip, version, seconds)
+      SELECT ${id}::uuid, ${clip}::int, ${LATEST.number}::int, ${sound.seconds}::float8
       WHERE (SELECT coalesce(sum(seconds), 0) FROM takes_listens WHERE started_at > now() - interval '24 hours') + ${sound.seconds}::float8 <= ${DAILY}::float8
         AND (SELECT coalesce(sum(seconds), 0) FROM takes_listens WHERE started_at > now() - interval '31 days') + ${sound.seconds}::float8 <= ${MONTHLY}::float8
-        AND NOT EXISTS (SELECT 1 FROM takes_listens WHERE session_id = ${id}::uuid AND clip = ${clip}::int
+        AND NOT EXISTS (SELECT 1 FROM takes_listens WHERE session_id = ${id}::uuid AND clip = ${clip}::int AND version = ${LATEST.number}::int
           AND (heard IS NOT NULL OR (finished_at IS NULL AND started_at > now() - ${GIVEN_UP / 1000}::float8 * interval '1 second')))
       RETURNING id`,
   ]);
@@ -83,7 +84,7 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
   const listen = booked[0].id;
 
   const before = await sql`SELECT DISTINCT b->>'tune' AS tune FROM takes_listens, jsonb_array_elements(heard) b
-    WHERE session_id = ${id} AND clip < ${clip} AND b->>'tune' IS NOT NULL`;
+    WHERE session_id = ${id} AND clip < ${clip} AND version = ${LATEST.number} AND b->>'tune' IS NOT NULL`;
   const prompt = [
     PROMPT,
     before.length && `Tunes played earlier in this session: ${before.map((b) => b.tune).join(', ')}.`,
@@ -93,7 +94,7 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
   try {
     const openai = new OpenAI({ apiKey: process.env.TAKES_OPENAI_API_KEY, maxRetries: 0, timeout: 285_000 });
     const answer = await openai.responses.create({
-      model: MODEL,
+      model: LATEST.model,
       store: false,
       max_output_tokens: 32_000,
       text: { format: { type: 'json_schema', name: 'heard', strict: true, schema: ANSWER } },
@@ -108,8 +109,8 @@ export const POST = ownerOnly<{ params: Promise<{ id: string }> }>(async (reques
         },
       ],
     });
-    const heard = placed(answer.output_text, ...part);
-    await sql`UPDATE takes_listens SET finished_at = now(), heard = ${JSON.stringify(heard)}::jsonb WHERE id = ${listen}`;
+    const { heard, bookmarks } = placed(answer.output_text, ...part);
+    await sql`UPDATE takes_listens SET finished_at = now(), heard = ${JSON.stringify(heard)}::jsonb, bookmarks = ${JSON.stringify(bookmarks)}::jsonb WHERE id = ${listen}`;
     return Response.json({ done: true });
   } catch (e) {
     const refused = e instanceof OpenAI.APIError && e.status ? e : null;

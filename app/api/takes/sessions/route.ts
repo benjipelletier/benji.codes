@@ -1,8 +1,8 @@
 import { anyone, ownerOnly, refuse } from '@takes/lib/session';
 import { ROOM, used } from '../blob';
 import { db, isId } from '../db';
-import { MODEL_NAME } from '../model';
 import { forVisitors, summary } from '../read';
+import { LATEST, modelName } from '@takes/lib/versions';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,8 +11,8 @@ export const GET = anyone(async (_, __, isOwner) => {
   const rows = await sql`
     SELECT s.*, (SELECT jsonb_agg(l ORDER BY l.id) FROM takes_listens l WHERE l.session_id = s.id) AS listens
     FROM takes_sessions s ORDER BY recorded_at DESC`;
-  if (!isOwner) return Response.json({ sessions: rows.map(summary).filter((s) => s.saved).map(forVisitors), used: 0, room: null });
-  return Response.json({ sessions: rows.map(summary), used: await used(sql), room: ROOM });
+  if (!isOwner) return Response.json({ sessions: rows.map((r) => summary(r)).filter((s) => s.saved).map(forVisitors), used: 0, room: null });
+  return Response.json({ sessions: rows.map((r) => summary(r)), used: await used(sql), room: ROOM });
 });
 
 /** Makes room for a recording. The device picks the id, so sending it twice makes one. */
@@ -25,5 +25,5 @@ export const POST = ownerOnly(async (request) => {
   const sql = await db();
   await sql`INSERT INTO takes_sessions (id, name, recorded_at) VALUES (${body.id}, ${body.name.trim().slice(0, 200)}, ${at.toISOString()})
     ON CONFLICT (id) DO NOTHING`;
-  return Response.json({ id: body.id, model: MODEL_NAME });
+  return Response.json({ id: body.id, model: modelName(LATEST.model) });
 });

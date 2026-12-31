@@ -27,18 +27,17 @@ const look = (job?: Job) => `tk-card tk-session${job?.step ? ' tk-stage' : ''}`;
 
 function Card({ s, job, isOwner }: { s: Session; job?: Job; isOwner: boolean }) {
   const tunes = [...new Set(s.blocks.map((b) => b.tune).filter(Boolean))];
-  const done = s.clips.length > 0 && s.clips.every((c) => c.done);
   return (
     <li className={look(job)}>
       <Link href={`/takes/${s.id}`} className="tk-open">
         <span className="tk-title">
           <strong>{s.name}</strong>
-          <span className="tk-quiet">{day(s.recordedAt)}{s.length ? `, ${clock(s.length)}` : ''}</span>
+          <span className="tk-quiet">{day(s.recordedAt)}{s.length ? `, ${clock(s.length)}` : ''}{s.done ? `, v${s.version}` : ''}</span>
         </span>
         {s.blocks.length > 0 && <Strip session={s} />}
         {tunes.length > 0 && <span className="tk-tunes">{tunes.join(', ')}</span>}
       </Link>
-      {job ? <Progress job={job} /> : !done && s.saved && (
+      {job ? <Progress job={job} /> : !s.done && s.saved && (
         <div className="tk-trouble">
           <p>{s.clips.find((c) => c.error)?.error ?? "Saved, but not worked out yet."}</p>
           {isOwner && <button type="button" className="tk-button" onClick={() => void finish(s)}>Work it out</button>}
