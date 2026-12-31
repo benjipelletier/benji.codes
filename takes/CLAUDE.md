@@ -1,5 +1,9 @@
 # Takes — Claude Code Notes
 
+The owner opens Takes to see their progress and what to practise next, so the home page leads
+with that (`lib/progress.ts`), then tunes, then sessions; a tune's page joins its sessions up.
+They found denser layouts complicated: one job for each screen, and detail only when tapped.
+
 Record or upload a practice session at `benji.codes/takes` and get a timeline: which tunes,
 how many times through, tempo, and head, solo, comping or exercise. Tap a block to hear it.
 One block for each time through on a **horizontal timeline**, colour for the kind of playing.

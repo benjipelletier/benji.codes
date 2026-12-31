@@ -1,5 +1,5 @@
+import Link from 'next/link';
 import type { Block } from '@takes/lib/types';
-import type { Session } from '@takes/lib/process';
 
 const PATHS = {
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
@@ -7,6 +7,7 @@ const PATHS = {
   play: <path d="M8.5 5.5v13l10-6.5z" fill="currentColor" />,
   pause: <path d="M8.5 6v12M15.5 6v12" strokeWidth="3.5" />,
   back: <path d="M15 5l-7 7 7 7" />,
+  next: <path d="M9 5l7 7-7 7" />,
   down: <path d="M6 9l6 6 6-6" />,
   flag: <path d="M6 21V4h12l-3 4.5 3 4.5H6" />,
   close: <path d="M7 7l10 10M17 7L7 17" />,
@@ -23,12 +24,6 @@ export const KIND: Record<Block['type'], string> = { head: 'Head', solo: 'Solo',
 
 export const nameOf = (b: Block) => b.tune ?? (b.maybe.length ? `Maybe ${b.maybe.join(' or ')}` : b.type === 'talking' ? 'Talking' : b.type === 'exercise' ? 'Exercise' : b.type === 'other' ? b.tags[0] ?? 'Something else' : 'Unknown tune');
 
-export function times(b: Block): string {
-  const whole = b.passes.filter((p) => p.complete).length;
-  const part = b.passes.length > whole;
-  return whole ? `${whole}×${part ? ' and a bit' : ''}` : part ? 'part of it' : '';
-}
-
 export function tempo(b: Block): string {
   const speeds = b.passes.filter((p) => p.bpm).map((p) => Math.round(p.bpm!));
   if (!speeds.length) return b.bpm ? `about ${b.bpm} bpm` : '';
@@ -40,14 +35,24 @@ export function tempo(b: Block): string {
 /** The parts of a block to draw: each time through, or the whole of it. */
 export const pieces = (b: Block) => (b.passes.length ? b.passes : [{ start: b.start, end: b.end, complete: true, bpm: null }]);
 
-/** The session as one small strip. */
-export const Strip = ({ session: s }: { session: Session }) => (
-  <div className="tk-strip" aria-hidden="true">
-    {s.blocks.flatMap((b) =>
-      pieces(b).map((p) => <i key={`${b.start} ${p.start}`} className={`k-${b.type}`} style={{ left: `${(p.start / s.length!) * 100}%`, width: `calc(${((p.end - p.start) / s.length!) * 100}% - 1.5px)` }} />),
-    )}
-  </div>
-);
+const INSTRUMENTS: [RegExp, string][] = [
+  [/piano|key|organ|rhodes/i, '🎹'], [/voi|sing|vocal|hum|whistl/i, '🎤'], [/sax|clarinet/i, '🎷'], [/trumpet|horn|trombone/i, '🎺'],
+  [/guitar|bass|ukulele/i, '🎸'], [/drum|percussion/i, '🥁'], [/violin|cello|fiddle|viola/i, '🎻'],
+];
+export const emoji = (instrument: string | null) => INSTRUMENTS.find(([is]) => is.test(instrument ?? ''))?.[1] ?? '🎵';
+
+export const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
+
+/** "Today", "3 days ago", or the date once it's over a month. */
+export function ago(at: string): string {
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((midnight(new Date()) - midnight(new Date(at))) / 86_400_000);
+  if (days > 31) return day(at).replace(/^\w+, /, '');
+  if (days >= 14) return `${Math.floor(days / 7)} weeks ago`;
+  return days < 1 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
+}
+
+export const Back = () => <Link href="/takes" className="tk-back"><Icon name="back" size={18} />Takes</Link>;
 
 export function day(at: string): string {
   const d = new Date(at);
